@@ -60,12 +60,16 @@ public class DonationCommand implements CommandExecutor {
         }
 
         DonationItem item = resolved.get();
-        effectManager.apply(item, target);
+        String applied = effectManager.apply(item, target);
+        if (applied == null) {
+            sender.sendMessage(ChatColor.YELLOW + "'" + item.getDisplayName() + "' 효과를 적용하지 못했습니다. (콘솔 로그 확인)");
+            return true;
+        }
 
         if (plugin.getConfig().getBoolean("broadcast-message", true)) {
             Bukkit.broadcastMessage(ChatColor.AQUA + "[후원] " + ChatColor.WHITE + donatorName
                     + "님의 후원으로 " + target.getName() + "님에게 '"
-                    + ChatColor.GOLD + item.getDisplayName() + ChatColor.WHITE + "' 효과가 적용되었습니다! ("
+                    + ChatColor.GOLD + applied + ChatColor.WHITE + "' 효과가 적용되었습니다! ("
                     + ChatColor.YELLOW + amount + "원" + ChatColor.WHITE + ")");
         }
 

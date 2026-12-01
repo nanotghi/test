@@ -4,6 +4,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -34,12 +35,27 @@ public class PriceManager {
             this.matchMode = MatchMode.EXACT;
         }
 
+        Map<Integer, DonationItem> seen = new HashMap<>();
         for (DonationItem item : DonationItem.values()) {
-            prices.put(item, cfg.getInt(item.getPath(), -1));
+            int price = cfg.getInt(item.getPath(), -1);
+            prices.put(item, price);
+
+            if (price >= 0 && seen.containsKey(price)) {
+                plugin.getLogger().warning("가격 중복: '" + seen.get(price).getKey() + "' 와(과) '" + item.getKey()
+                        + "' 가 둘 다 " + price + "원입니다. 중복된 가격은 먼저 정의된 항목만 발동되니 가격을 서로 다르게 설정하세요.");
+            } else if (price >= 0) {
+                seen.put(price, item);
+            }
         }
     }
 
     public void setPrice(DonationItem item, int price) {
+        for (Map.Entry<DonationItem, Integer> e : prices.entrySet()) {
+            if (e.getKey() != item && e.getValue() == price) {
+                plugin.getLogger().warning("가격 중복: '" + e.getKey().getKey() + "' 와(과) '" + item.getKey()
+                        + "' 가 둘 다 " + price + "원이 됩니다. 먼저 정의된 항목만 발동됩니다.");
+            }
+        }
         prices.put(item, price);
         plugin.getConfig().set(item.getPath(), price);
         plugin.saveConfig();

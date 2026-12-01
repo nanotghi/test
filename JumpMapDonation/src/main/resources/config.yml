@@ -8,26 +8,30 @@
 match-mode: EXACT
 
 # 항목별 가격 (원 단위)
+# 주의: EXACT 모드에서 항목끼리 가격이 같으면 먼저 정의된 항목만 발동됩니다.
 prices:
   instant-death: 5000       # 즉사
-  reset: 3000                # 태초 (점프맵 시작 지점으로 리셋)
-  debuff-remove: 500         # 디버프 제거
-  debuffs:
-    health-down: 300         # 체력 1칸 제거
-    bind: 800                 # 구속
-    poison: 400               # 독
-    blindness: 400            # 실명
-    hunger-down: 200          # 배고픔 1칸 제거
-    reverse-controls: 1000    # 조작키 반전
-    knockback: 300            # 밀치기
+  debuff: 1000              # 디버프 (아래 7종 중 하나가 랜덤으로 적용)
+  reset: 3000               # 태초 (점프맵 시작 지점으로 리셋)
+  debuff-remove: 500        # 디버프 제거
 
 # 효과별 세부 설정
 settings:
+  # '디버프' 후원 시 랜덤 후보. false 로 바꾸면 후보에서 제외됩니다.
+  # 수정 후 /jmprice reload
+  debuffs:
+    health-down: true        # 체력 1칸 제거
+    bind: true               # 구속
+    poison: true             # 독
+    blindness: true          # 실명
+    hunger-down: true        # 배고픔 1칸 제거
+    reverse-controls: true   # 조작키 반전
+    knockback: true          # 밀치기
   bind:
     duration-seconds: 5
   poison:
     duration-seconds: 8
-    amplifier: 1              # 0 = 독 I, 1 = 독 II ...
+    amplifier: 1             # 0 = 독 I, 1 = 독 II ...
   blindness:
     duration-seconds: 10
   reverse-controls:

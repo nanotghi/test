@@ -11,7 +11,7 @@ commands:
     usage: /jumpmapdonate <플레이어> <금액> [후원자닉네임]
   jmprice:
     description: 후원 항목별 가격 및 설정 관리
-    usage: /jmprice <list|set|mode|spawn> ...
+    usage: /jmprice <list|set|mode|spawn|reload> ...
     permission: jumpmapdonation.admin
 
 permissions:

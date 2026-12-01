@@ -10,7 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * /jmprice list | set <항목키> <가격> | mode <EXACT|THRESHOLD> | spawn
+ * /jmprice list | set <항목키> <가격> | mode <EXACT|THRESHOLD> | spawn | reload
  */
 public class PriceAdminCommand implements CommandExecutor {
 
@@ -42,6 +42,11 @@ public class PriceAdminCommand implements CommandExecutor {
             case "spawn":
                 handleSpawn(sender);
                 break;
+            case "reload":
+                plugin.reloadConfig();
+                priceManager.load();
+                sender.sendMessage(ChatColor.GREEN + "config.yml 을 다시 불러왔습니다.");
+                break;
             default:
                 sendUsage(sender);
         }
@@ -54,6 +59,7 @@ public class PriceAdminCommand implements CommandExecutor {
         sender.sendMessage(ChatColor.GRAY + "/jmprice set <항목키> <가격> " + ChatColor.WHITE + "- 항목 가격 설정");
         sender.sendMessage(ChatColor.GRAY + "/jmprice mode <EXACT|THRESHOLD> " + ChatColor.WHITE + "- 매칭 방식 변경");
         sender.sendMessage(ChatColor.GRAY + "/jmprice spawn " + ChatColor.WHITE + "- '태초' 위치를 현재 위치로 저장");
+        sender.sendMessage(ChatColor.GRAY + "/jmprice reload " + ChatColor.WHITE + "- config.yml 다시 불러오기");
     }
 
     private void handleList(CommandSender sender) {
@@ -76,7 +82,7 @@ public class PriceAdminCommand implements CommandExecutor {
         DonationItem item = DonationItem.fromKey(args[1]);
         if (item == null) {
             sender.sendMessage(ChatColor.RED + "알 수 없는 항목키입니다: " + args[1]
-                    + " (instant-death, reset, debuff-remove, health-down, bind, poison, blindness, hunger-down, reverse-controls, knockback)");
+                    + " (instant-death, debuff, reset, debuff-remove)");
             return;
         }
 
