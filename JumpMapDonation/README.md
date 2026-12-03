@@ -29,6 +29,9 @@
 - `settings.permanent-loss.restore-on-debuff-remove: true` 로 바꾸면 '디버프 제거' 후원도 삭제된 칸을 복구합니다.
 - `min-hearts`, `min-hunger-shanks` 로 최소 남길 칸 수를 정합니다 (기본 1칸).
 
+## 연대 사망
+`settings.shared-death.enabled: true` 면 접속 중인 사람 중 **한 명이라도 죽으면 나머지도 같이 죽습니다.** `scope.exclude-players` 에 있는 사람과 관전 모드 플레이어는 죽이지도, 죽이는 쪽에도 들지 않습니다. 끄려면 `false`.
+
 ## 서버 전체 적용
 `config.yml` 의 `scope` 로 정합니다.
 - `mode: ALL` (기본): 후원 1건이 오면 접속 중인 **모든 플레이어**에게 같은 효과. 디버프도 한 번만 뽑아 전원이 같은 디버프를 받습니다.

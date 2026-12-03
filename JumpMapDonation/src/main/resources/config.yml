@@ -46,6 +46,9 @@ settings:
     min-hearts: 1                     # 체력 칸은 이 개수 밑으로는 줄지 않음 (1~10)
     min-hunger-shanks: 1              # 배고픔 칸은 이 개수 밑으로는 줄지 않음 (1~10)
     restore-on-debuff-remove: true   # true 면 '디버프 제거' 후원이 삭제된 칸도 복구. 전체 복구: /jmrestore all
+  # 연대 사망: 서버에 있는 사람 중 한 명이라도 죽으면 나머지도 같이 죽음 (scope.exclude-players, 관전 모드는 제외)
+  shared-death:
+    enabled: true
   bind:
     duration-seconds: 10
   # 제자리 걸음: 후원받은 순간의 위치를 기억했다가 min ~ max 초 랜덤 뒤에 그 위치로 텔레포트

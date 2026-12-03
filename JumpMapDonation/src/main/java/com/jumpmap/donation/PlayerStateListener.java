@@ -1,12 +1,14 @@
 package com.jumpmap.donation;
 
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -77,6 +79,45 @@ public class PlayerStateListener implements Listener {
             reversedTo.setZ(from.getZ());
         }
         event.setTo(reversedTo);
+    }
+
+    // 연대 사망: 한 명이 죽으면 서버에 있는 나머지 플레이어도 같이 죽음
+    private boolean chainDeath = false;
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(PlayerDeathEvent event) {
+        if (chainDeath || !plugin.getConfig().getBoolean("settings.shared-death.enabled", false)) {
+            return;
+        }
+        Player dead = event.getEntity();
+        if (!isSharedDeathMember(dead)) {
+            return;
+        }
+        chainDeath = true; // 연쇄로 죽는 사람의 사망 이벤트가 또 연쇄를 일으키지 않도록
+        try {
+            for (Player other : Bukkit.getOnlinePlayers()) {
+                if (other.equals(dead) || other.isDead() || !isSharedDeathMember(other)) {
+                    continue;
+                }
+                other.sendMessage("§c" + dead.getName() + "님이 사망하여 함께 사망합니다!");
+                other.setHealth(0.0);
+            }
+        } finally {
+            chainDeath = false;
+        }
+    }
+
+    /** 제외 목록(scope.exclude-players)과 관전 모드 플레이어는 연대 사망에 참여하지 않습니다. */
+    private boolean isSharedDeathMember(Player p) {
+        if (p.getGameMode() == GameMode.SPECTATOR) {
+            return false;
+        }
+        for (String name : plugin.getConfig().getStringList("scope.exclude-players")) {
+            if (name.equalsIgnoreCase(p.getName())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // 접속할 때: 영구 삭제된 칸 다시 적용 + 남아 있는 음수 속도 바로잡기
