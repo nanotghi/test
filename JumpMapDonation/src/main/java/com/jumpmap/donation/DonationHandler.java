@@ -63,11 +63,11 @@ public final class DonationHandler {
             }
             targets = filter(targets);
         }
-        return apply(targets, amount, donatorName);
+        return apply(targets, amount, donatorName, playerName);
     }
 
     /** 치지직 직접 연동용: ALL 이면 전체, TARGET 이면 scope.target-players (비어 있으면 접속 중인 모두). */
-    public Outcome handleStreamer(int amount, String donatorName) {
+    public Outcome handleStreamer(int amount, String donatorName, String streamerName) {
         List<Player> targets = new ArrayList<>();
         if (isScopeAll()) {
             targets.addAll(Bukkit.getOnlinePlayers());
@@ -84,7 +84,7 @@ public final class DonationHandler {
                 }
             }
         }
-        return apply(filter(targets), amount, donatorName);
+        return apply(filter(targets), amount, donatorName, streamerName);
     }
 
     /** 제외 목록에 있는 닉네임과(설정 시) 관전 모드 플레이어를 뺍니다. */
@@ -108,7 +108,7 @@ public final class DonationHandler {
         return result;
     }
 
-    private Outcome apply(List<Player> targets, int amount, String donatorName) {
+    private Outcome apply(List<Player> targets, int amount, String donatorName, String streamerName) {
         Optional<DonationItem> resolved = priceManager.resolve(amount);
         if (!resolved.isPresent()) {
             return new Outcome(Status.NO_MATCH, null, null, 0);
@@ -128,12 +128,14 @@ public final class DonationHandler {
             plan.applyTo(p);
         }
 
-        if (plan.getName() != null && plugin.getConfig().getBoolean("broadcast-message", true)) {
+        if (plugin.getConfig().getBoolean("broadcast-message", true)) {
             String who = targets.size() == 1 ? targets.get(0).getName() + "님" : "서버 전체(" + targets.size() + "명)";
-            Bukkit.broadcastMessage(ChatColor.AQUA + "[후원] " + ChatColor.WHITE + donatorName
-                    + "님의 후원으로 " + who + "에게 '"
-                    + ChatColor.GOLD + plan.getName() + ChatColor.WHITE + "' 효과가 적용되었습니다! ("
-                    + ChatColor.YELLOW + amount + "원" + ChatColor.WHITE + ")");
+            String from = (streamerName == null || streamerName.isEmpty())
+                    ? donatorName + "님의 후원으로 "
+                    : donatorName + "님이 " + streamerName + "님에게 " + amount + "원을 후원! → ";
+            Bukkit.broadcastMessage(ChatColor.AQUA + "[후원] " + ChatColor.WHITE + from + who + "에게 '"
+                    + ChatColor.GOLD + plan.getName() + ChatColor.WHITE + "' 효과 적용"
+                    + ((streamerName == null || streamerName.isEmpty()) ? " (" + ChatColor.YELLOW + amount + "원" + ChatColor.WHITE + ")" : ""));
         }
         return new Outcome(Status.APPLIED, item, plan.getName(), targets.size());
     }

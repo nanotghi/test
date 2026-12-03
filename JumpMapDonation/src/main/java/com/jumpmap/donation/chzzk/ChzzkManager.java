@@ -4,41 +4,79 @@ import com.jumpmap.donation.DonationHandler;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
+import java.nio.file.Path;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
 
-/** 치지직 직접 연동을 서버 플러그인에 붙이는 부분: 설정 읽기, 로그인, 후원 -> 효과 전달. */
+/** 치지직 직접 연동(여러 스트리머)을 서버 플러그인에 붙이는 부분: 설정 읽기, 로그인 안내, 후원 -> 효과 전달. */
 public final class ChzzkManager {
 
-    private static final long LOGIN_TIMEOUT_MINUTES = 5L;
+    private static final String NOT_READY = "치지직 연동이 준비되지 않았습니다. config.yml 의 chzzk.enabled / client-id / client-secret 을 채운 뒤 /jmchzzk reload 하세요.";
 
     private final JavaPlugin plugin;
     private final DonationHandler handler;
-    private final SecureRandom random = new SecureRandom();
-
-    private ChzzkApi api;
-    private TokenManager tokens;
-    private ChzzkDonationService service;
-    private OAuthCallbackServer pendingLogin;
+    private ChzzkHub hub;
 
     public ChzzkManager(JavaPlugin plugin, DonationHandler handler) {
         this.plugin = plugin;
         this.handler = handler;
     }
+
+    private final ChzzkHub.Settings settings = new ChzzkHub.Settings() {
+        @Override
+        public String defaultClientId() {
+            return plugin.getConfig().getString("chzzk.client-id", "");
+        }
+
+        @Override
+        public String defaultClientSecret() {
+            return plugin.getConfig().getString("chzzk.client-secret", "");
+        }
+
+        @Override
+        public Map<String, String[]> accountCredentials() {
+            Map<String, String[]> map = new HashMap<>();
+            ConfigurationSection sec = plugin.getConfig().getConfigurationSection("chzzk.accounts");
+            if (sec != null) {
+                for (String key : sec.getKeys(false)) {
+                    String id = sec.getString(key + ".client-id", "").trim();
+                    String secret = sec.getString(key + ".client-secret", "").trim();
+                    if (!id.isEmpty() && !secret.isEmpty()) {
+                        map.put(key, new String[] {id, secret});
+                    }
+                }
+            }
+            return map;
+        }
+
+        @Override
+        public String apiBase() {
+            return plugin.getConfig().getString("chzzk.api-base", "https://openapi.chzzk.naver.com");
+        }
+
+        @Override
+        public String authorizeUrl() {
+            return plugin.getConfig().getString("chzzk.authorize-url", "https://chzzk.naver.com/account-interlock");
+        }
+
+        @Override
+        public String redirectUri() {
+            return plugin.getConfig().getString("chzzk.redirect-uri", "http://localhost:8080/callback");
+        }
+
+        @Override
+        public boolean autoStart() {
+            return plugin.getConfig().getBoolean("chzzk.auto-start", true);
+        }
+    };
 
     /** config.yml 을 읽어 준비합니다. 이미 준비돼 있으면 정리하고 다시 만듭니다. */
     public synchronized void init() {
@@ -48,165 +86,112 @@ public final class ChzzkManager {
             plugin.getLogger().info("치지직 직접 연동은 꺼져 있습니다 (chzzk.enabled: false).");
             return;
         }
-        String clientId = cfg.getString("chzzk.client-id", "").trim();
-        String clientSecret = cfg.getString("chzzk.client-secret", "").trim();
-        if (clientId.isEmpty() || clientSecret.isEmpty()) {
+        if (settings.defaultClientId().trim().isEmpty() && settings.accountCredentials().isEmpty()) {
             plugin.getLogger().warning("치지직 직접 연동: chzzk.client-id / chzzk.client-secret 을 config.yml 에 입력하세요.");
             return;
         }
-
-        api = new ChzzkApi(cfg.getString("chzzk.api-base", "https://openapi.chzzk.naver.com"),
-                clientId, clientSecret, System::currentTimeMillis);
-        TokenStore store = new TokenStore(plugin.getDataFolder().toPath().resolve("chzzk-token.json"));
-        tokens = new TokenManager(api, store, plugin.getLogger(), System::currentTimeMillis);
-        service = new ChzzkDonationService(api, tokens, SocketIoSessionSocket::new, this::onDonation,
-                plugin.getLogger(), 3000L, 60000L);
-
-        if (tokens.hasTokens() && cfg.getBoolean("chzzk.auto-start", true)) {
-            service.start();
-        } else if (!tokens.hasTokens()) {
-            plugin.getLogger().info("치지직 연동: 아직 로그인하지 않았습니다. 게임/콘솔에서 /jmchzzk login 을 실행하세요.");
-        }
+        Path dataDir = plugin.getDataFolder().toPath();
+        hub = new ChzzkHub(settings, dataDir.resolve("chzzk"), dataDir.resolve("chzzk-token.json"),
+                SocketIoSessionSocket::new, this::onDonation, plugin.getLogger(), System::currentTimeMillis, 3000L, 60000L);
+        hub.init();
     }
 
     public synchronized void shutdown() {
-        if (pendingLogin != null) {
-            pendingLogin.close();
-            pendingLogin = null;
+        if (hub != null) {
+            hub.shutdown();
+            hub = null;
         }
-        if (service != null) {
-            service.shutdown();
-            service = null;
-        }
-        api = null;
-        tokens = null;
     }
 
-    private boolean ready() {
-        return service != null && tokens != null && api != null;
+    private synchronized ChzzkHub requireHub() throws ChzzkException {
+        if (hub == null) {
+            throw new ChzzkException(0, NOT_READY, null);
+        }
+        return hub;
     }
-
-    private static final String NOT_READY = "치지직 연동이 준비되지 않았습니다. config.yml 의 chzzk.enabled / client-id / client-secret 을 채운 뒤 /jmchzzk reload 하세요.";
 
     // ------------------------------------------------------------------ 명령어에서 쓰는 기능
 
-    /** 로그인 절차를 시작하고, 브라우저에서 열 주소를 돌려줍니다. */
-    public synchronized String beginLogin(CommandSender sender) throws ChzzkException {
-        if (!ready()) {
-            throw new ChzzkException(0, NOT_READY, null);
-        }
-        FileConfiguration cfg = plugin.getConfig();
-        String clientId = cfg.getString("chzzk.client-id", "").trim();
-        String redirect = cfg.getString("chzzk.redirect-uri", "http://localhost:8080/callback").trim();
-
-        URI uri;
-        try {
-            uri = URI.create(redirect);
-        } catch (IllegalArgumentException e) {
-            throw new ChzzkException(0, "chzzk.redirect-uri 형식이 올바르지 않습니다: " + redirect, e);
-        }
-        String host = uri.getHost();
-        if (host == null || !(host.equals("localhost") || host.equals("127.0.0.1"))) {
-            throw new ChzzkException(0, "chzzk.redirect-uri 는 localhost 또는 127.0.0.1 주소여야 합니다 (서버를 이 PC에서 실행할 때).", null);
-        }
-        int port = uri.getPort() > 0 ? uri.getPort() : 80;
-        String path = uri.getPath() == null || uri.getPath().isEmpty() ? "/" : uri.getPath();
-
-        if (pendingLogin != null) {
-            pendingLogin.close();
-            pendingLogin = null;
-        }
-
-        String state = newState();
-        OAuthCallbackServer server = new OAuthCallbackServer(port, path, state);
-        CompletableFuture<String> future;
-        try {
-            future = server.start();
-        } catch (IOException e) {
-            throw new ChzzkException(0, "로그인 대기 서버를 열 수 없습니다 (포트 " + port + " 사용 중일 수 있습니다): " + e.getMessage(), e);
-        }
-        pendingLogin = server;
-
-        final ChzzkApi loginApi = api;
-        final TokenManager loginTokens = tokens;
-        future.orTimeout(LOGIN_TIMEOUT_MINUTES, TimeUnit.MINUTES).whenCompleteAsync((code, err) -> {
-            server.close();
-            synchronized (ChzzkManager.this) {
-                if (pendingLogin == server) {
-                    pendingLogin = null;
-                }
-            }
-            if (err != null) {
-                Throwable cause = (err instanceof CompletionException && err.getCause() != null) ? err.getCause() : err;
-                String why = cause instanceof java.util.concurrent.TimeoutException
-                        ? "시간이 초과되었습니다 (" + LOGIN_TIMEOUT_MINUTES + "분)."
-                        : String.valueOf(cause.getMessage());
-                tell(sender, ChatColor.RED + "치지직 로그인 실패: " + why);
-                return;
-            }
-            try {
-                Tokens t = loginApi.exchangeCode(code, state);
-                loginTokens.setTokens(t);
-                synchronized (ChzzkManager.this) {
-                    if (service != null && tokens == loginTokens) {
-                        service.start();
-                    }
-                }
-                tell(sender, ChatColor.GREEN + "치지직 로그인 완료! 후원 수신을 시작합니다. (/jmchzzk status 로 확인)");
-            } catch (ChzzkException e) {
-                tell(sender, ChatColor.RED + "치지직 로그인 실패: " + e.getMessage());
+    /** 로그인을 시작하고 Login 을 돌려줍니다. 로그인이 끝나면(어느 방식이든) sender 에게 알립니다. */
+    public ChzzkHub.Login beginLogin(CommandSender sender, String name) throws ChzzkException {
+        ChzzkHub.Login login = requireHub().beginLogin(name);
+        login.result.whenComplete((acc, err) -> {
+            if (err == null) {
+                tell(sender, ChatColor.GREEN + "치지직 로그인 완료: " + acc + " (후원 수신을 시작합니다)");
+            } else {
+                Throwable cause = (err instanceof java.util.concurrent.CompletionException && err.getCause() != null) ? err.getCause() : err;
+                String msg = cause instanceof java.util.concurrent.TimeoutException
+                        ? "시간이 초과되었습니다 (15분)." : String.valueOf(cause.getMessage());
+                tell(sender, ChatColor.RED + "치지직 로그인 실패(" + name + "): " + msg);
             }
         });
-
-        return cfg.getString("chzzk.authorize-url", "https://chzzk.naver.com/account-interlock")
-                + "?clientId=" + enc(clientId)
-                + "&redirectUri=" + enc(redirect)
-                + "&state=" + enc(state);
+        return login;
     }
 
-    public synchronized String startService() {
-        if (!ready()) {
-            return NOT_READY;
-        }
-        if (!tokens.hasTokens()) {
-            return "로그인이 필요합니다. /jmchzzk login 을 먼저 실행하세요.";
-        }
-        service.start();
-        return "치지직 후원 수신을 시작합니다.";
+    /** 다른 PC에서 로그인한 뒤 복사해 온 주소로 마칩니다. 네트워크를 쓰므로 비동기로 처리합니다. */
+    public void loginCode(CommandSender sender, String name, String input) throws ChzzkException {
+        ChzzkHub h = requireHub();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            try {
+                h.completeLoginFromInput(name, input);
+            } catch (ChzzkException e) {
+                tell(sender, ChatColor.RED + "치지직 로그인 실패(" + name + "): " + e.getMessage());
+            }
+        });
     }
 
-    public synchronized String stopService() {
-        if (!ready()) {
-            return NOT_READY;
+    public String start(String name) {
+        try {
+            List<String> started = requireHub().start(name);
+            return started.isEmpty() ? "시작할 계정이 없습니다. (로그인한 계정이 없음)" : "후원 수신을 시작합니다: " + String.join(", ", started);
+        } catch (ChzzkException e) {
+            return e.getMessage();
         }
-        service.stop();
-        return "치지직 후원 수신을 멈췄습니다.";
     }
 
-    public synchronized String logout() {
-        if (!ready()) {
-            return NOT_READY;
+    public String stop(String name) {
+        try {
+            List<String> stopped = requireHub().stop(name);
+            return stopped.isEmpty() ? "멈출 계정이 없습니다." : "후원 수신을 멈췄습니다: " + String.join(", ", stopped);
+        } catch (ChzzkException e) {
+            return e.getMessage();
         }
-        service.stop();
-        tokens.clear();
-        return "저장된 치지직 로그인 정보를 삭제했습니다.";
     }
 
-    public synchronized List<String> status() {
+    public String logout(String name) {
+        try {
+            requireHub().logout(name);
+            return "'" + name + "' 의 로그인 정보를 삭제했습니다.";
+        } catch (ChzzkException e) {
+            return e.getMessage();
+        }
+    }
+
+    public List<String> status() {
         List<String> lines = new ArrayList<>();
-        FileConfiguration cfg = plugin.getConfig();
-        if (!ready()) {
-            lines.add(NOT_READY);
+        ChzzkHub h;
+        try {
+            h = requireHub();
+        } catch (ChzzkException e) {
+            lines.add(e.getMessage());
             return lines;
         }
-        lines.add("상태: " + describeState(service.getState()));
-        lines.add("로그인 정보: " + (tokens.hasTokens() ? "있음" : "없음 (/jmchzzk login)"));
-        String err = service.getLastError();
-        if (err != null && !err.isEmpty()) {
-            lines.add("마지막 문제: " + err);
+        List<ChzzkHub.AccountInfo> infos = h.status();
+        if (infos.isEmpty()) {
+            lines.add("등록된 계정이 없습니다. /jmchzzk login <이름> 으로 추가하세요.");
         }
-        long last = service.getLastDonationAtMillis();
-        lines.add("마지막 후원 수신: " + (last == 0L ? "없음" : new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date(last))));
+        SimpleDateFormat fmt = new SimpleDateFormat("MM-dd HH:mm:ss");
+        for (ChzzkHub.AccountInfo a : infos) {
+            StringBuilder sb = new StringBuilder();
+            sb.append(a.name).append(" : ").append(a.loggedIn ? describeState(a.state) : "로그인 필요");
+            if (a.lastDonationAtMillis != 0L) {
+                sb.append(" (마지막 후원 ").append(fmt.format(new Date(a.lastDonationAtMillis))).append(")");
+            }
+            if (a.lastError != null && !a.lastError.isEmpty()) {
+                sb.append(" - 문제: ").append(a.lastError);
+            }
+            lines.add(sb.toString());
+        }
         lines.add("효과 대상: " + (handler.isScopeAll() ? "서버에 접속 중인 모든 플레이어 (scope.mode: ALL)"
                 : "scope.target-players (scope.mode: TARGET)"));
         return lines;
@@ -214,7 +199,7 @@ public final class ChzzkManager {
 
     /** 치지직 없이, 후원이 온 것처럼 효과를 시험합니다. 서버 메인 스레드에서 호출하세요. */
     public String simulate(int amount, String nickname) {
-        DonationHandler.Outcome o = deliver(new DonationEvent(nickname, amount, "", "CHAT", ""));
+        DonationHandler.Outcome o = deliver("테스트", new DonationEvent(nickname, amount, "", "CHAT", ""));
         if (o == null) {
             return "금액이 올바르지 않습니다.";
         }
@@ -233,23 +218,23 @@ public final class ChzzkManager {
     // ------------------------------------------------------------------ 후원 -> 효과
 
     /** 소켓 스레드에서 호출됩니다. 효과 적용은 메인 스레드에서 합니다. */
-    private void onDonation(DonationEvent event) {
+    private void onDonation(String account, DonationEvent event) {
         if (!plugin.isEnabled()) {
             return;
         }
-        Bukkit.getScheduler().runTask(plugin, () -> deliver(event));
+        Bukkit.getScheduler().runTask(plugin, () -> deliver(account, event));
     }
 
-    private DonationHandler.Outcome deliver(DonationEvent event) {
+    private DonationHandler.Outcome deliver(String account, DonationEvent event) {
         if (event.getPayAmount() <= 0) {
             return null;
         }
         int amount = (int) Math.min(Integer.MAX_VALUE, event.getPayAmount());
-        DonationHandler.Outcome outcome = handler.handleStreamer(amount, event.getDonatorNickname());
+        DonationHandler.Outcome outcome = handler.handleStreamer(amount, event.getDonatorNickname(), account);
         if (outcome.status == DonationHandler.Status.NO_TARGET) {
-            plugin.getLogger().info("후원(" + amount + "원)이 도착했지만 효과를 받을 플레이어가 없어 무시했습니다.");
+            plugin.getLogger().info("[" + account + "] 후원(" + amount + "원)이 도착했지만 효과를 받을 플레이어가 없어 무시했습니다.");
         } else if (outcome.status == DonationHandler.Status.NO_MATCH) {
-            plugin.getLogger().info("후원(" + amount + "원)에 해당하는 항목이 없습니다. (/jmprice list 로 가격 확인)");
+            plugin.getLogger().info("[" + account + "] 후원(" + amount + "원)에 해당하는 항목이 없습니다. (/jmprice list 로 가격 확인)");
         }
         return outcome;
     }
@@ -277,15 +262,5 @@ public final class ChzzkManager {
             default:
                 return "멈춤";
         }
-    }
-
-    private String newState() {
-        byte[] bytes = new byte[18];
-        random.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private static String enc(String v) {
-        return URLEncoder.encode(v, StandardCharsets.UTF_8);
     }
 }

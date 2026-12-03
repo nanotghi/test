@@ -1,10 +1,7 @@
 # JumpMapDonation
 
 치지직 후원이 들어오면 점프맵 방해 효과를 서버에 있는 **모든 플레이어에게 똑같이** 적용하는 플러그인입니다.
-치지직에서 후원을 받는 방법은 두 가지입니다.
-
-- **치지직 직접 연동** (SSAPI 없이, 이 플러그인만으로) — 아래 "치지직 직접 연동"
-- **SSAPI-Minecraft 연동** — 아래 "SSAPI 연동 (선택)"
+스트리머 여러 명(각자 자기 방송)의 후원을 한 서버에서 받을 수 있습니다.
 
 ## 후원 항목 (가격 설정용 key)
 | 항목 | key | 설명 |
@@ -13,53 +10,78 @@
 | 디버프 | `debuff` | 아래 6종 중 하나를 **랜덤**으로 뽑아 전원에게 같은 디버프 |
 | 밀치기 | `knockback` | 바라보는 반대 방향으로 밀어냄 |
 | 태초 | `reset` | 점프맵 시작 지점으로 텔레포트 |
-| 디버프 제거 | `debuff-remove` | 나쁜 포션 효과·구속·제자리 걸음 예약·조작키 반전·진행 중인 불운의 1분까지 **모든 디버프 삭제** (화염저항/느린낙하 등 좋은 효과는 유지) |
-| 아이템 지급 | `item-give` | 아래 5종 중 **랜덤 1종** 지급 (전원 동일): 낚시대(내구도 1), 화염저항 물약, 느린낙하 물약, 엔더진주, 네더라이트 갑옷 한 세트(내구도 1, 빈 칸은 바로 착용) |
-| 제자리 걸음 | `walk-in-place` | 후원받은 순간의 위치를 기억했다가 3~30초 랜덤 뒤에 그 위치로 텔레포트 |
-| 불운의 1분 | `bad-luck-minute` | 10초 간격 6회, 매번 (디버프 6종 + 밀치기) 중 랜덤 적용. 전원이 같은 순서로 받음 |
+| 디버프 제거 | `debuff-remove` | 포션 효과, 구속, 조작키 반전 해제 |
 
-디버프 랜덤 후보(6종): 체력 1칸 제거, 구속, 독, 실명, 배고픔 1칸 제거, 조작키 반전.
+디버프 랜덤 후보(6종)
+- **체력 1칸 영구 삭제**: 최대 체력이 하트 1칸(2) 줄어듭니다. 죽어도, 재접속·서버 재시작 후에도 유지됩니다.
+- **배고픔 1칸 영구 삭제**: 마인크래프트는 배고픔 칸 수를 바꿀 수 없어서, 배고픔 수치의 상한을 2씩 낮춥니다 (오른쪽 칸이 계속 빈 모양).
+- **구속**: 일정 시간 제자리에 묶임 (시야는 돌릴 수 있음)
+- **독**, **실명**
+- **조작키 반전**: 일정 시간 동안 이동 방향이 반대 (W=뒤, A=오른쪽). 구속과 달리 움직일 수는 있습니다.
+
 `config.yml` 의 `settings.debuffs` 에서 후보를 true/false 로 켜고 끌 수 있습니다.
+
+### 영구 삭제된 칸 복구
+- 기본: **`/jmrestore all`** (또는 `/jmrestore <플레이어>`)로 복구합니다. 접속 중이 아닌 사람은 다음 접속 때 복구됩니다.
+- `settings.permanent-loss.restore-on-debuff-remove: true` 로 바꾸면 '디버프 제거' 후원도 삭제된 칸을 복구합니다.
+- `min-hearts`, `min-hunger-shanks` 로 최소 남길 칸 수를 정합니다 (기본 1칸).
 
 ## 서버 전체 적용
 `config.yml` 의 `scope` 로 정합니다.
-- `mode: ALL` (기본): 후원 1건이 오면 접속 중인 **모든 플레이어**에게 같은 효과. 디버프는 한 번만 뽑아서 전원이 같은 디버프를 받습니다.
-- `mode: TARGET`: 한 명에게만 (치지직은 `target-players`, SSAPI 는 명령어의 플레이어).
-- `exclude-players`: 항상 제외할 닉네임 (운영자 등), `skip-spectators`: 관전 모드 제외.
+- `mode: ALL` (기본): 후원 1건이 오면 접속 중인 **모든 플레이어**에게 같은 효과. 디버프도 한 번만 뽑아 전원이 같은 디버프를 받습니다.
+- `mode: TARGET`: 한 명에게만.
+- `exclude-players`: 항상 제외할 닉네임(운영자 등), `skip-spectators`: 관전 모드 제외.
 
 ## 빌드 (jar 만들기)
 GitHub 에 올리면 `.github/workflows/build.yml` 이 자동으로 빌드합니다. Actions 탭에서 `JumpMapDonation-jar` 를 받으세요.
-직접 빌드하려면 JDK 17 + Gradle 에서 `gradle build`.
 서버 `plugins/` 폴더에는 `JumpMapDonation-1.0.0.jar` 를 넣으세요 (이름에 `-plain` 이 **없는** 것).
 Paper API 버전은 `build.gradle` 에서 서버 버전에 맞게 조정하세요.
 
-## 치지직 직접 연동 (SSAPI 없이)
-마인크래프트 서버를 스트리머 본인 PC에서 실행하는 경우를 기준으로 합니다.
+## 치지직 직접 연동 (SSAPI 없이, 스트리머 여러 명)
+마인크래프트 서버를 한 PC에서 실행하는 경우를 기준으로 합니다.
 
-1. **앱 등록**: 치지직 개발자 센터에서 애플리케이션을 만듭니다.
-   - 앱 ID/이름에 `chzzk`, `치지직`, `naver`, `네이버` 는 쓸 수 없습니다.
-   - 로그인 리디렉션 URL: `http://localhost:8080/callback`
-   - 권한(API Scopes): **후원 조회**
-   - 발급된 Client ID / Client Secret 을 메모합니다.
-2. **설정**: `plugins/JumpMapDonation/config.yml` 의 `chzzk` 항목을 채웁니다.
-   ```yaml
-   chzzk:
-     enabled: true
-     client-id: "발급받은 ID"
-     client-secret: "발급받은 Secret"   # 비밀번호와 같습니다. 남에게 보여주지 마세요.
-     redirect-uri: "http://localhost:8080/callback"   # 개발자 센터에 등록한 것과 똑같이
-   ```
-3. 서버에서 `/jmchzzk reload` 를 실행합니다.
-4. **로그인(최초 1회)**: `/jmchzzk login` → 나온 주소를 **이 PC의 브라우저**에서 열어 스트리머 계정으로 로그인하고 권한을 허용합니다.
-   마인크래프트에 "치지직 로그인 완료" 가 뜨면 끝입니다. 이후에는 서버를 켤 때 자동으로 연결됩니다.
-5. **확인**: `/jmchzzk status` (후원 수신 중이어야 함), `/jmchzzk test 1000` (후원이 온 것처럼 시험).
+### 1. 앱 등록 (한 번)
+치지직 개발자 센터에서 애플리케이션을 만듭니다.
+- 앱 ID/이름에 `chzzk`, `치지직`, `naver`, `네이버` 는 쓸 수 없습니다.
+- 로그인 리디렉션 URL: `http://localhost:8080/callback`
+- **API Scopes: "후원 조회" 반드시 체크** (빠뜨리면 아래 403 오류가 납니다)
+- Client ID / Client Secret 을 메모합니다.
 
-명령어: `/jmchzzk login | logout | start | stop | status | test <금액> [닉네임] | reload`
+### 2. 설정
+`plugins/JumpMapDonation/config.yml`
+```yaml
+chzzk:
+  enabled: true
+  client-id: "발급받은 ID"
+  client-secret: "발급받은 Secret"   # 비밀번호와 같습니다. 남에게 보여주지 마세요.
+  redirect-uri: "http://localhost:8080/callback"
+```
+적용: `/jmchzzk reload`
 
-참고
-- 로그인 정보는 `plugins/JumpMapDonation/chzzk-token.json` 에 저장됩니다. 이 파일도 남에게 주지 마세요.
-- 연결이 끊기면 자동으로 새 세션을 받아 다시 연결합니다. 30일 넘게 접속하지 않으면 다시 `/jmchzzk login` 이 필요할 수 있습니다.
-- `{amount}` 는 치즈 1개 = 1원 기준의 금액입니다. 가격 설정도 그 기준으로 하세요.
+### 3. 스트리머마다 로그인 (각자 1회)
+`/jmchzzk login 철수` → 나온 주소를 브라우저에서 열어 **그 스트리머의 치지직 계정**으로 로그인하고 **후원 조회 권한을 허용**합니다.
+- 서버 PC의 브라우저에서 로그인하면 자동으로 끝납니다 ("치지직 로그인 완료").
+- **다른 PC에서 로그인하는 스트리머**: 주소를 그 사람에게 보내서 로그인하게 합니다. 로그인 후 페이지가 안 열려도(localhost 연결 실패) 괜찮으니, **주소창의 주소를 전부 복사**해서 보내달라고 하세요. 서버에서
+  `/jmchzzk logincode 철수 <복사한 주소>` 를 실행하면 끝납니다. (로그인 주소는 15분 안에 쓰세요. 로그인 요청은 한 명씩 차례로 진행하세요.)
+- 이름(`철수`)은 자유롭게 정할 수 있고(한글/영문/숫자/_/-, 20자 이하) 방송 메시지에 표시됩니다.
+
+### 4. 확인
+- `/jmchzzk status` : 계정별로 "후원 수신 중" 인지 확인
+- `/jmchzzk test 1000` : 후원이 온 것처럼 효과 시험 (치지직과 무관)
+- 다른 계정으로 소액 후원해서 실제로 걸리는지 확인
+
+명령어: `/jmchzzk login <이름> | logincode <이름> <주소> | logout <이름> | start [이름] | stop [이름] | status | test <금액> [닉네임] | reload`
+
+### 문제 해결
+- **`HTTP 403 ... 후원 조회 스코프가 필요합니다`**: 로그인한 계정이 후원 조회 권한을 받지 못한 것입니다.
+  개발자 센터 앱의 API Scopes 에 "후원 조회"를 켜고 저장 → `/jmchzzk logout <이름>` → `/jmchzzk login <이름>` 으로 다시 로그인하면서 권한 허용.
+  (권한은 로그인할 때 정해지므로, 설정을 바꾼 뒤에는 반드시 다시 로그인해야 합니다.)
+- **리디렉션 오류**: 개발자 센터에 등록한 URL 과 `chzzk.redirect-uri` 가 한 글자라도 다르면 안 됩니다.
+- **"포트 사용 중"**: 8080 을 다른 프로그램이 쓰는 경우입니다. 이때도 `logincode` 방식으로 로그인할 수 있습니다.
+- **스트리머마다 앱을 따로 만들어야 하는 경우**(다른 사람 계정으로 로그인이 안 될 때): `config.yml` 의 `chzzk.accounts` 에 이름별로 `client-id` / `client-secret` 을 적으세요.
+
+로그인 정보는 `plugins/JumpMapDonation/chzzk/` 폴더에 계정별로 저장됩니다. 이 폴더와 `client-secret` 은 남에게 주지 마세요.
+이전 버전(계정 하나)의 로그인 정보는 계정 이름 `기본` 으로 자동 이전됩니다.
 
 ## SSAPI 연동 (선택)
 SSAPI-Minecraft 의 `config.yml`:
@@ -69,7 +91,7 @@ commands:
     enabled: true
     format: "jumpmapdonate {player} {amount} {donator_name}"
 ```
-이 경우 치지직 직접 연동은 꺼 두세요 (`chzzk.enabled: false`). 둘 다 켜면 후원 1건이 두 번 적용됩니다.
+치지직 직접 연동과 **동시에 켜면 후원 1건이 두 번 적용**되니 하나만 쓰세요.
 
 ## 가격 관리 명령어
 ```
@@ -78,12 +100,12 @@ commands:
 /jmprice mode <EXACT|THRESHOLD>
 /jmprice spawn                    '태초' 위치를 현재 위치로 저장
 /jmprice reload                   config.yml 다시 불러오기
+/jmrestore <all|플레이어>          영구 삭제된 체력/배고픔 칸 복구
 ```
 권한: `jumpmapdonation.admin` (기본 OP).
-- EXACT: 후원 금액이 항목 가격과 정확히 같을 때만 발동
-- THRESHOLD: 후원 금액 이하 중 가장 비싼 항목 발동
+- EXACT: 후원 금액이 항목 가격과 정확히 같을 때만 발동 / THRESHOLD: 후원 금액 이하 중 가장 비싼 항목
 - 항목끼리 가격이 같으면 먼저 정의된 항목만 발동되니 서로 다르게 설정하세요 (중복 시 콘솔에 경고).
 
 ## 참고
-- '조작키 반전' 과 '밀치기' 는 서버에서 이동을 보정하는 방식이라 클라이언트 키 입력 자체를 바꾸지는 않습니다.
 - 설치 후 점프맵 시작 지점에서 `/jmprice spawn` 을 실행해 '태초' 위치를 저장하세요.
+- 조작키 반전은 걷기 속도를 음수로 바꾸는 방식이라, 반전 중에는 화면 시야각(FOV)이 평소와 다르게 보일 수 있습니다.

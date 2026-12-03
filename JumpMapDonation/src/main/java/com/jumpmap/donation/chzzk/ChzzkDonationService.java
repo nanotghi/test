@@ -147,6 +147,10 @@ public final class ChzzkDonationService {
         } catch (NeedsLoginException e) {
             needsLogin(e.getMessage());
         } catch (ChzzkException e) {
+            if (e.getStatus() == 403) {
+                needsLogin(permissionHelp(e));
+                return;
+            }
             if (e.getStatus() == 401) {
                 tokens.expireNow(); // 다음 시도에서 토큰을 갱신합니다.
             }
@@ -203,6 +207,10 @@ public final class ChzzkDonationService {
         } catch (NeedsLoginException e) {
             needsLogin(e.getMessage());
         } catch (ChzzkException e) {
+            if (e.getStatus() == 403) {
+                needsLogin(permissionHelp(e));
+                return;
+            }
             if (e.getStatus() == 401) {
                 tokens.expireNow();
             }
@@ -253,6 +261,13 @@ public final class ChzzkDonationService {
         attempt++;
         log.warning("치지직 연결 문제: " + message + " (" + (delay / 1000.0) + "초 뒤 다시 시도)");
         scheduleConnect(delay);
+    }
+
+    /** 403: 로그인한 계정/앱에 필요한 권한(스코프)이 없는 경우. 다시 시도해도 같은 결과라 재시도하지 않습니다. */
+    private static String permissionHelp(ChzzkException e) {
+        return e.getMessage() + " -> 개발자 센터에서 앱의 API Scopes 에 '후원 조회' 를 켜고 저장한 뒤, "
+                + "이 계정을 /jmchzzk logout <이름> 후 /jmchzzk login <이름> 으로 다시 로그인하세요 "
+                + "(로그인 화면에서 후원 조회 권한도 허용해야 합니다).";
     }
 
     private synchronized void needsLogin(String message) {

@@ -19,46 +19,39 @@ scope:
 # 항목별 가격 (원 단위)
 # 주의: EXACT 모드에서 항목끼리 가격이 같으면 먼저 정의된 항목만 발동됩니다.
 prices:
-  instant-death: 20000       # 즉사
-  debuff: 5000              # 디버프 (settings.debuffs 의 6종 중 하나가 랜덤으로 적용)
-  knockback: 3000            # 밀치기
-  reset: 300000               # 태초 (점프맵 시작 지점으로 리셋)
-  debuff-remove: 5500        # 디버프 제거 (나쁜 효과 전부 해제)
-  item-give: 10000           # 아이템 지급 (낚시대/화염저항 물약/느린낙하 물약/엔더진주/네더라이트 갑옷 중 랜덤 1종)
-  bad-luck-minute: 50000     # 불운의 1분 (10초 간격 6회, 디버프 + 밀치기 중 랜덤)
-  walk-in-place: 30000       # 제자리 걸음 (받은 위치를 기억, 3~30초 랜덤 뒤 그 위치로 텔레포트)
+  instant-death: 5000       # 즉사
+  debuff: 1000              # 디버프 (settings.debuffs 의 6종 중 하나가 랜덤으로 적용)
+  knockback: 600            # 밀치기
+  reset: 3000               # 태초 (점프맵 시작 지점으로 리셋)
+  debuff-remove: 500        # 디버프 제거
 
 # 효과별 세부 설정
 settings:
   # '디버프' 후원 시 랜덤 후보(6종). false 로 바꾸면 후보에서 제외됩니다. (밀치기는 별도 항목)
   # 수정 후 /jmprice reload
   debuffs:
-    health-down: true        # 체력 1칸 제거
+    health-down: true        # 체력 1칸 영구 삭제
     bind: true               # 구속
     poison: true             # 독
     blindness: true          # 실명
-    hunger-down: true        # 배고픔 1칸 제거
+    hunger-down: true        # 배고픔 1칸 영구 삭제
     reverse-controls: true   # 조작키 반전
+  # 체력/배고픔 '칸' 영구 삭제 설정
+  permanent-loss:
+    min-hearts: 1                     # 체력 칸은 이 개수 밑으로는 줄지 않음 (1~10)
+    min-hunger-shanks: 1              # 배고픔 칸은 이 개수 밑으로는 줄지 않음 (1~10)
+    restore-on-debuff-remove: false   # true 면 '디버프 제거' 후원이 삭제된 칸도 복구. 전체 복구: /jmrestore all
   bind:
-    duration-seconds: 10
-  # 제자리 걸음: 후원받은 순간의 위치를 기억했다가 min ~ max 초 랜덤 뒤에 그 위치로 텔레포트
-  walk-in-place:
-    min-seconds: 3
-    max-seconds: 30
+    duration-seconds: 5
   poison:
-    duration-seconds: 10
-    amplifier: 0             # 0 = 독 I, 1 = 독 II ...
+    duration-seconds: 8
+    amplifier: 1             # 0 = 독 I, 1 = 독 II ...
   blindness:
     duration-seconds: 10
   reverse-controls:
-    duration-seconds: 10
+    duration-seconds: 8
   knockback:
     strength: 1.5
-  # 불운의 1분: interval-seconds 간격으로 count 회, 켜져 있는 디버프 + 밀치기 중 랜덤 (첫 회는 즉시)
-  bad-luck-minute:
-    count: 6
-    interval-seconds: 10
-    include-knockback: true
   # '태초' 발동 시 텔레포트할 위치. /jmprice spawn 으로 현재 위치를 저장할 수 있습니다.
   reset:
     world: world
@@ -69,22 +62,31 @@ settings:
     pitch: 0.0
 
 # 방송 메시지 표시 여부
-broadcast-message: false
+broadcast-message: true
 
 # ==========================================================
-# 치지직 직접 연동 (SSAPI 없이 후원을 바로 받기)
-# 사용법: 치지직 개발자 센터에서 앱을 등록한 뒤 아래를 채우고 /jmchzzk reload -> /jmchzzk login
+# 치지직 직접 연동 (SSAPI 없이 후원을 바로 받기, 스트리머 여러 명 가능)
+# 사용법: 치지직 개발자 센터에서 앱을 등록한 뒤 아래를 채우고 /jmchzzk reload
+#         그리고 스트리머마다 /jmchzzk login <이름>  (예: /jmchzzk login 철수)
 # 주의: client-secret 은 비밀번호와 같습니다. 남에게 보여주거나 올리지 마세요.
 # ==========================================================
 chzzk:
-  enabled: true
-  client-id: "f3c6d0ea-e999-4257-940c-15492bfc971b"
-  client-secret: "eg58i6N3a7BoQKg10bh6-Bf-aSM0UCLybuOmKg5Et3M"
+  enabled: false
+  # 모든 스트리머가 같은 앱을 쓸 때의 값 (보통 이것만 채우면 됩니다)
+  client-id: ""
+  client-secret: ""
   # 개발자 센터에 등록한 리디렉션 URI 와 글자 하나까지 똑같아야 합니다.
-  # 마인크래프트 서버를 이 PC에서 돌릴 때만 사용할 수 있는 주소(localhost)입니다.
+  # 마인크래프트 서버를 이 PC에서 돌릴 때 쓰는 주소(localhost)입니다.
   redirect-uri: "http://localhost:8080/callback"
-  # 서버를 켤 때 로그인 정보가 있으면 자동으로 후원 수신을 시작
+  # 서버를 켤 때 로그인 정보가 있는 계정은 자동으로 후원 수신을 시작
   auto-start: true
   # 보통은 바꿀 필요 없습니다.
   api-base: "https://openapi.chzzk.naver.com"
   authorize-url: "https://chzzk.naver.com/account-interlock"
+  # (선택) 스트리머마다 앱을 따로 만든 경우에만 이름별로 적으세요. 이름은 /jmchzzk login <이름> 의 이름과 같게.
+  # 같은 앱을 함께 쓰면 비워 두세요(accounts: {}).
+  accounts: {}
+  #  accounts:
+  #    철수:
+  #      client-id: "철수 앱의 ID"
+  #      client-secret: "철수 앱의 Secret"

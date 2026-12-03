@@ -14,9 +14,14 @@ commands:
     usage: /jmprice <list|set|mode|spawn|reload> ...
     permission: jumpmapdonation.admin
 
+  jmrestore:
+    description: 영구 삭제된 체력/배고픔 칸을 원래대로 복구
+    usage: /jmrestore <all|플레이어>
+    permission: jumpmapdonation.admin
+
   jmchzzk:
-    description: 치지직 직접 연동 관리 (로그인, 상태, 시작/중지, 테스트)
-    usage: /jmchzzk <login|logout|start|stop|status|test|reload> ...
+    description: 치지직 직접 연동 관리 (여러 스트리머 로그인, 상태, 시작/중지, 테스트)
+    usage: /jmchzzk <login|logincode|logout|start|stop|status|test|reload> ...
     permission: jumpmapdonation.admin
 
 permissions:
