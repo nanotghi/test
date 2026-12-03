@@ -25,6 +25,9 @@ public class JumpMapDonationPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new PlayerStateListener(this, effectManager, permanentLossManager), this);
 
+        // 1초마다: 시간이 지난 체력/배고픔 칸을 돌려줌
+        getServer().getScheduler().runTaskTimer(this, permanentLossManager::tick, 20L, 20L);
+
         getCommand("jumpmapdonate").setExecutor(new DonationCommand(handler, priceManager));
         getCommand("jmrestore").setExecutor(new RestoreCommand(permanentLossManager));
         getCommand("jmprice").setExecutor(new PriceAdminCommand(this, priceManager));

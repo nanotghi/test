@@ -1,9 +1,13 @@
 package com.jumpmap.donation;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -13,9 +17,11 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -29,9 +35,11 @@ public class EffectManager {
 
     // 구속된 플레이어의 고정 좌표
     private final Map<UUID, Location> rootedAnchors = new HashMap<>();
-    // 조작키 반전 중인 플레이어의 원래 걷기 속도 / 해제 타이머
-    private final Map<UUID, Float> reversedOriginalSpeed = new HashMap<>();
+    // 조작키 반전 중인 플레이어 / 해제 타이머
+    private final Set<UUID> reversed = new HashSet<>();
     private final Map<UUID, BukkitTask> reverseTasks = new HashMap<>();
+    // 제자리 걸음 대기 중인 플레이어
+    private final Map<UUID, BukkitTask> walkTasks = new HashMap<>();
 
     public EffectManager(JavaPlugin plugin, PermanentLossManager loss) {
         this.plugin = plugin;
@@ -72,6 +80,12 @@ public class EffectManager {
                 return new Plan(item.getDisplayName(), this::clearDebuffs);
             case KNOCKBACK:
                 return new Plan(item.getDisplayName(), this::knockback);
+            case ITEM_GIVE:
+                return planItemGive(item);
+            case BAD_LUCK_MINUTE:
+                return planBadLuck(item);
+            case WALK_IN_PLACE:
+                return planWalkInPlace(item);
             case DEBUFF:
                 DebuffType type = DebuffType.pickRandom(enabledDebuffs(), random);
                 if (type == null) {
@@ -109,7 +123,7 @@ public class EffectManager {
         switch (type) {
             case HEALTH_DOWN:
                 if (loss.addHeartLoss(player)) {
-                    player.sendMessage("§c체력 칸이 1칸 영구 삭제되었습니다. (남은 체력 칸: " + loss.heartsLeft(player.getUniqueId()) + ")");
+                    player.sendMessage("§c체력 칸이 1칸 삭제되었습니다" + lossSuffix() + " (남은 체력 칸: " + loss.heartsLeft(player.getUniqueId()) + ")");
                 } else {
                     player.sendMessage("§c체력 칸이 더 줄어들 수 없는 상태입니다.");
                 }
@@ -128,7 +142,7 @@ public class EffectManager {
                 break;
             case HUNGER_DOWN:
                 if (loss.addShankLoss(player)) {
-                    player.sendMessage("§c배고픔 칸이 1칸 영구 삭제되었습니다. (남은 배고픔 칸: " + loss.shanksLeft(player.getUniqueId()) + ")");
+                    player.sendMessage("§c배고픔 칸이 1칸 삭제되었습니다" + lossSuffix() + " (남은 배고픔 칸: " + loss.shanksLeft(player.getUniqueId()) + ")");
                 } else {
                     player.sendMessage("§c배고픔 칸이 더 줄어들 수 없는 상태입니다.");
                 }
@@ -137,6 +151,159 @@ public class EffectManager {
                 reverseControls(player);
                 break;
         }
+    }
+
+    // ------------------------------------------------------------------ 아이템 지급
+
+    private enum Gift {
+        FISHING_ROD("낚시대"),
+        FIRE_RESISTANCE("화염저항 물약"),
+        SLOW_FALLING("느린낙하 물약"),
+        ENDER_PEARL("엔더진주"),
+        NETHERITE_ARMOR("네더라이트 갑옷");
+
+        final String name;
+
+        Gift(String name) {
+            this.name = name;
+        }
+    }
+
+    /** 5종 중 1종을 한 번만 뽑아서, 대상 전원에게 같은 아이템을 줍니다. */
+    private Plan planItemGive(DonationItem item) {
+        Gift gift = Gift.values()[random.nextInt(Gift.values().length)];
+        return new Plan(item.getDisplayName() + ": " + gift.name, p -> giveGift(gift, p));
+    }
+
+    private void giveGift(Gift gift, Player player) {
+        List<ItemStack> items = new ArrayList<>();
+        switch (gift) {
+            case FISHING_ROD:
+                items.add(new ItemStack(Material.FISHING_ROD));
+                break;
+            case FIRE_RESISTANCE:
+                items.add(potion("§6화염 저항 물약", Color.ORANGE, PotionEffectType.FIRE_RESISTANCE, 180));
+                break;
+            case SLOW_FALLING:
+                items.add(potion("§f느린 낙하 물약", Color.WHITE, PotionEffectType.SLOW_FALLING, 90));
+                break;
+            case ENDER_PEARL:
+                items.add(new ItemStack(Material.ENDER_PEARL));
+                break;
+            case NETHERITE_ARMOR:
+                items.add(new ItemStack(Material.NETHERITE_HELMET));
+                items.add(new ItemStack(Material.NETHERITE_CHESTPLATE));
+                items.add(new ItemStack(Material.NETHERITE_LEGGINGS));
+                items.add(new ItemStack(Material.NETHERITE_BOOTS));
+                break;
+        }
+        // 인벤토리가 가득 차면 발밑에 떨어뜨립니다.
+        for (ItemStack stack : items) {
+            for (ItemStack left : player.getInventory().addItem(stack).values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), left);
+            }
+        }
+        player.sendMessage("§a아이템을 받았습니다: " + gift.name);
+    }
+
+    private ItemStack potion(String name, Color color, PotionEffectType type, int seconds) {
+        ItemStack stack = new ItemStack(Material.POTION);
+        PotionMeta meta = (PotionMeta) stack.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(name);
+            meta.setColor(color);
+            meta.addCustomEffect(new PotionEffect(type, seconds * 20, 0), true);
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    // ------------------------------------------------------------------ 불운의 1분
+
+    /**
+     * count 회, interval-seconds 간격(첫 회는 즉시)으로 "켜져 있는 디버프 + 밀치기" 중 랜덤.
+     * 각 회차의 효과는 여기서 미리 한 번만 뽑아 두므로, 대상 전원이 같은 순서로 같은 효과를 받습니다.
+     */
+    private Plan planBadLuck(DonationItem item) {
+        int count = Math.max(1, plugin.getConfig().getInt("settings.bad-luck-minute.count", 6));
+        int interval = Math.max(1, plugin.getConfig().getInt("settings.bad-luck-minute.interval-seconds", 10));
+        boolean knockbackToo = plugin.getConfig().getBoolean("settings.bad-luck-minute.include-knockback", true);
+
+        List<DebuffType> pool = enabledDebuffs();
+        if (pool.isEmpty() && !knockbackToo) {
+            plugin.getLogger().warning("불운의 1분: 뽑을 수 있는 효과가 없습니다 (settings.debuffs 모두 꺼짐).");
+            return null;
+        }
+        // null = 밀치기
+        List<DebuffType> rolls = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            int n = pool.size() + (knockbackToo ? 1 : 0);
+            int r = random.nextInt(n);
+            rolls.add(r < pool.size() ? pool.get(r) : null);
+        }
+
+        return new Plan(item.getDisplayName(), player -> {
+            UUID id = player.getUniqueId();
+            new BukkitRunnable() {
+                int round = 0;
+
+                @Override
+                public void run() {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p == null || round >= rolls.size()) {
+                        cancel();
+                        return;
+                    }
+                    if (!p.isDead()) {
+                        DebuffType t = rolls.get(round);
+                        if (t == null) {
+                            knockback(p);
+                        } else {
+                            applyDebuff(t, p);
+                        }
+                    }
+                    round++;
+                    if (round >= rolls.size()) {
+                        cancel();
+                    }
+                }
+            }.runTaskTimer(plugin, 0L, interval * 20L);
+        });
+    }
+
+    // ------------------------------------------------------------------ 제자리 걸음
+
+    /** 받은 순간의 위치를 기억했다가 min~max 초 랜덤(한 번만 뽑음) 뒤에 그 위치로 텔레포트. */
+    private Plan planWalkInPlace(DonationItem item) {
+        int min = Math.max(1, plugin.getConfig().getInt("settings.walk-in-place.min-seconds", 3));
+        int max = Math.max(min, plugin.getConfig().getInt("settings.walk-in-place.max-seconds", 30));
+        int delay = min + random.nextInt(max - min + 1);
+
+        return new Plan(item.getDisplayName(), player -> {
+            UUID id = player.getUniqueId();
+            Location saved = player.getLocation().clone();
+            BukkitTask old = walkTasks.remove(id);
+            if (old != null) {
+                old.cancel();
+            }
+            BukkitTask task = new BukkitRunnable() {
+                @Override
+                public void run() {
+                    walkTasks.remove(id);
+                    Player p = Bukkit.getPlayer(id);
+                    if (p != null && !p.isDead()) {
+                        p.teleport(saved);
+                        p.sendMessage("§e제자리 걸음! 처음 위치로 되돌아왔습니다.");
+                    }
+                }
+            }.runTaskLater(plugin, delay * 20L);
+            walkTasks.put(id, task);
+        });
+    }
+
+    private String lossSuffix() {
+        int sec = loss.durationSeconds();
+        return sec > 0 ? " (" + sec + "초 뒤 복구)." : " (영구).";
     }
 
     // 태초: 점프맵 시작 지점으로 텔레포트
@@ -191,8 +358,9 @@ public class EffectManager {
     }
 
     /**
-     * 조작키 반전: 걷기 속도를 음수로 바꿉니다. 마인크래프트는 음수 속도에서 이동 방향이 반대가 되어
-     * W 를 누르면 뒤로, A 를 누르면 오른쪽으로 갑니다. (제자리에 묶이는 구속과 다릅니다)
+     * 조작키 반전: 일정 시간 동안 플레이어가 누른 방향의 "반대 방향"으로 움직이게 합니다.
+     * 실제 반전은 PlayerStateListener.onMove 에서 이동 변위(수평)를 뒤집어서 처리하므로
+     * 땅 위, 점프 중(공중), 달리기 모두 똑같이 반대로 갑니다.
      */
     private void reverseControls(Player player) {
         UUID id = player.getUniqueId();
@@ -202,45 +370,39 @@ public class EffectManager {
         if (old != null) {
             old.cancel();
         }
-        if (!reversedOriginalSpeed.containsKey(id)) {
-            float original = player.getWalkSpeed();
-            reversedOriginalSpeed.put(id, original > 0f ? original : DEFAULT_WALK_SPEED);
-        }
-        player.setWalkSpeed(-reversedOriginalSpeed.get(id));
+        // 예전 버전이 남긴 음수 걷기 속도가 있으면 바로잡음
+        fixLeftoverSpeed(player);
+        reversed.add(id);
 
         BukkitTask task = new BukkitRunnable() {
             @Override
             public void run() {
                 reverseTasks.remove(id);
-                Player p = Bukkit.getPlayer(id);
-                releaseReverse(id, p);
+                reversed.remove(id);
             }
         }.runTaskLater(plugin, seconds * 20L);
         reverseTasks.put(id, task);
     }
 
-    /** 조작키 반전을 풀고 원래 걷기 속도로 돌립니다. p 는 접속 중이면 그 플레이어(없으면 null). */
+    /** 조작키 반전을 풀니다. (p 는 예전 호출 형태와 맞추기 위한 값으로, 접속 중이 아니면 null) */
     public void releaseReverse(UUID id, Player p) {
         BukkitTask t = reverseTasks.remove(id);
         if (t != null) {
             t.cancel();
         }
-        Float original = reversedOriginalSpeed.remove(id);
-        if (original != null && p != null) {
-            p.setWalkSpeed(original);
-        }
+        reversed.remove(id);
     }
 
-    /** 접속할 때: 이전에 비정상 종료 등으로 걷기 속도가 음수로 남았으면 바로잡습니다. */
+    /** 접속할 때: 예전 버전/비정상 종료 등으로 걷기 속도가 음수로 남았으면 바로잡습니다. */
     public void fixLeftoverSpeed(Player p) {
-        if (p.getWalkSpeed() < 0f && !reversedOriginalSpeed.containsKey(p.getUniqueId())) {
+        if (p.getWalkSpeed() < 0f) {
             p.setWalkSpeed(DEFAULT_WALK_SPEED);
         }
     }
 
-    /** 플러그인을 끌 때: 반전 중인 모든 플레이어의 속도를 되돌립니다. */
+    /** 플러그인을 끌 때: 반전 중인 효과를 모두 해제합니다. */
     public void releaseAll() {
-        for (UUID id : new ArrayList<>(reversedOriginalSpeed.keySet())) {
+        for (UUID id : new ArrayList<>(reversed)) {
             releaseReverse(id, Bukkit.getPlayer(id));
         }
         rootedAnchors.clear();
@@ -255,6 +417,6 @@ public class EffectManager {
     }
 
     public boolean isReversed(UUID id) {
-        return reversedOriginalSpeed.containsKey(id);
+        return reversed.contains(id);
     }
 }

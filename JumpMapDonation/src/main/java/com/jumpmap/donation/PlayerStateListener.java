@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -49,6 +50,35 @@ public class PlayerStateListener implements Listener {
         }
     }
 
+    // 조작키 반전: 플레이어가 움직인 수평 변위를 뒤집어서 누른 방향의 반대로 가게 함 (공중 포함)
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onReverseMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        Location to = event.getTo();
+        if (to == null || !effectManager.isReversed(id) || effectManager.isRooted(id)
+                || player.isInsideVehicle() || player.isFlying() || player.isGliding()) {
+            return;
+        }
+        Location from = event.getFrom();
+        double dx = to.getX() - from.getX();
+        double dz = to.getZ() - from.getZ();
+        // 이동이 없거나(시야만 회전), 텔레포트 급의 큰 이동이면 건드리지 않음
+        if ((dx == 0.0 && dz == 0.0) || dx * dx + dz * dz > 25.0) {
+            return;
+        }
+        Location reversedTo = to.clone();
+        reversedTo.setX(from.getX() - dx);
+        reversedTo.setZ(from.getZ() - dz);
+        // 반대쪽이 벽이면 제자리에 멈춤 (블록 속으로 끼지 않게)
+        if (!reversedTo.getBlock().isPassable()
+                || !reversedTo.clone().add(0, 1, 0).getBlock().isPassable()) {
+            reversedTo.setX(from.getX());
+            reversedTo.setZ(from.getZ());
+        }
+        event.setTo(reversedTo);
+    }
+
     // 접속할 때: 영구 삭제된 칸 다시 적용 + 남아 있는 음수 속도 바로잡기
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
@@ -64,7 +94,7 @@ public class PlayerStateListener implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> loss.apply(p));
     }
 
-    // 나갈 때: 조작키 반전 속도가 플레이어 데이터에 남지 않도록 원래대로
+    // 나갈 때: 조작키 반전 해제
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         Player p = event.getPlayer();
