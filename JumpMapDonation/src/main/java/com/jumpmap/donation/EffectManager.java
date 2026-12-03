@@ -7,6 +7,8 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
@@ -159,8 +161,7 @@ public class EffectManager {
         FISHING_ROD("낚시대"),
         FIRE_RESISTANCE("화염저항 물약"),
         SLOW_FALLING("느린낙하 물약"),
-        ENDER_PEARL("엔더진주"),
-        NETHERITE_ARMOR("네더라이트 갑옷");
+        ENDER_PEARL("엔더진주");
 
         final String name;
 
@@ -169,7 +170,7 @@ public class EffectManager {
         }
     }
 
-    /** 5종 중 1종을 한 번만 뽑아서, 대상 전원에게 같은 아이템을 줍니다. */
+    /** 4종 중 1종을 한 번만 뽑아서, 대상 전원에게 같은 아이템을 줍니다. */
     private Plan planItemGive(DonationItem item) {
         Gift gift = Gift.values()[random.nextInt(Gift.values().length)];
         return new Plan(item.getDisplayName() + ": " + gift.name, p -> giveGift(gift, p));
@@ -179,7 +180,7 @@ public class EffectManager {
         List<ItemStack> items = new ArrayList<>();
         switch (gift) {
             case FISHING_ROD:
-                items.add(new ItemStack(Material.FISHING_ROD));
+                items.add(fishingRodWithOneUse());
                 break;
             case FIRE_RESISTANCE:
                 items.add(potion("§6화염 저항 물약", Color.ORANGE, PotionEffectType.FIRE_RESISTANCE, 180));
@@ -190,12 +191,6 @@ public class EffectManager {
             case ENDER_PEARL:
                 items.add(new ItemStack(Material.ENDER_PEARL));
                 break;
-            case NETHERITE_ARMOR:
-                items.add(new ItemStack(Material.NETHERITE_HELMET));
-                items.add(new ItemStack(Material.NETHERITE_CHESTPLATE));
-                items.add(new ItemStack(Material.NETHERITE_LEGGINGS));
-                items.add(new ItemStack(Material.NETHERITE_BOOTS));
-                break;
         }
         // 인벤토리가 가득 차면 발밑에 떨어뜨립니다.
         for (ItemStack stack : items) {
@@ -204,6 +199,17 @@ public class EffectManager {
             }
         }
         player.sendMessage("§a아이템을 받았습니다: " + gift.name);
+    }
+
+    /** 내구도가 1 남은 낚시대 (한 번 쓰면 부서짐). */
+    private ItemStack fishingRodWithOneUse() {
+        ItemStack rod = new ItemStack(Material.FISHING_ROD);
+        ItemMeta meta = rod.getItemMeta();
+        if (meta instanceof Damageable) {
+            ((Damageable) meta).setDamage(Material.FISHING_ROD.getMaxDurability() - 1);
+            rod.setItemMeta(meta);
+        }
+        return rod;
     }
 
     private ItemStack potion(String name, Color color, PotionEffectType type, int seconds) {
