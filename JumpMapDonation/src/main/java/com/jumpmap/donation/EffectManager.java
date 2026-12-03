@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class EffectManager {
 
@@ -31,33 +32,61 @@ public class EffectManager {
         this.plugin = plugin;
     }
 
+    /** 한 번 정해진 효과. 같은 효과를 여러 플레이어에게 적용할 때 씁니다. */
+    public static final class Plan {
+        private final String name;
+        private final Consumer<Player> action;
+
+        Plan(String name, Consumer<Player> action) {
+            this.name = name;
+            this.action = action;
+        }
+
+        /** 방송 메시지에 쓸 이름. 예: "디버프: 독" */
+        public String getName() {
+            return name;
+        }
+
+        public void applyTo(Player player) {
+            action.accept(player);
+        }
+    }
+
     /**
-     * 효과를 적용하고, 방송 메시지에 쓸 "실제로 적용된 효과 이름"을 반환합니다.
+     * 후원 항목에 해당하는 효과를 정합니다. 디버프는 여기서 한 번만 랜덤으로 뽑습니다.
      * 적용할 수 없으면 null (예: 켜져 있는 디버프가 하나도 없음).
      */
-    public String apply(DonationItem item, Player player) {
+    public Plan plan(DonationItem item) {
         switch (item) {
             case INSTANT_DEATH:
-                player.setHealth(0.0);
-                return item.getDisplayName();
+                return new Plan(item.getDisplayName(), p -> p.setHealth(0.0));
             case RESET:
-                resetToSpawn(player);
-                return item.getDisplayName();
+                return new Plan(item.getDisplayName(), this::resetToSpawn);
             case DEBUFF_REMOVE:
-                clearDebuffs(player);
-                return item.getDisplayName();
+                return new Plan(item.getDisplayName(), this::clearDebuffs);
+            case KNOCKBACK:
+                return new Plan(item.getDisplayName(), this::knockback);
             case DEBUFF:
                 DebuffType type = DebuffType.pickRandom(enabledDebuffs(), random);
                 if (type == null) {
                     plugin.getLogger().warning("settings.debuffs 에서 켜져 있는 디버프가 없습니다.");
                     return null;
                 }
-                applyDebuff(type, player);
-                return "디버프: " + type.getDisplayName();
+                return new Plan("디버프: " + type.getDisplayName(), p -> applyDebuff(type, p));
             default:
                 plugin.getLogger().warning("처리되지 않은 DonationItem: " + item);
                 return null;
         }
+    }
+
+    /** 한 명에게 바로 적용하고 적용된 효과 이름을 돌려줍니다. 적용할 수 없으면 null. */
+    public String apply(DonationItem item, Player player) {
+        Plan plan = plan(item);
+        if (plan == null) {
+            return null;
+        }
+        plan.applyTo(player);
+        return plan.getName();
     }
 
     private List<DebuffType> enabledDebuffs() {
@@ -94,9 +123,6 @@ public class EffectManager {
                 break;
             case REVERSE_CONTROLS:
                 reverseControls(player);
-                break;
-            case KNOCKBACK:
-                knockback(player);
                 break;
         }
     }

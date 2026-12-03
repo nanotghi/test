@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
 }
 
 group = 'com.jumpmap.donation'
@@ -13,6 +14,9 @@ repositories {
 dependencies {
     // 서버 버전에 맞춰 조정하세요. SSAPI-Minecraft는 1.16.5 이상을 지원합니다.
     compileOnly 'io.papermc.paper:paper-api:1.20.4-R0.1-SNAPSHOT'
+
+    // 치지직 세션 서버(Socket.IO 2.x 프로토콜)용 클라이언트. jar 안에 포함됩니다.
+    implementation 'io.socket:socket.io-client:1.0.1'
 }
 
 java {
@@ -28,6 +32,19 @@ processResources {
     filteringCharset = 'UTF-8'
 }
 
+// 라이브러리를 넣지 않은 얇은 jar 는 -plain 이 붙습니다. 서버에는 -plain 이 "없는" jar 를 넣으세요.
 jar {
-    archiveBaseName.set('JumpMapDonation')
+    archiveClassifier.set('plain')
 }
+
+shadowJar {
+    archiveBaseName.set('JumpMapDonation')
+    archiveClassifier.set('')
+    // 서버가 가진 다른 플러그인/라이브러리와 충돌하지 않도록 이름을 바꿔서 넣습니다.
+    relocate 'io.socket', 'com.jumpmap.donation.libs.io.socket'
+    relocate 'okhttp3', 'com.jumpmap.donation.libs.okhttp3'
+    relocate 'okio', 'com.jumpmap.donation.libs.okio'
+    relocate 'org.json', 'com.jumpmap.donation.libs.org.json'
+}
+
+build.dependsOn shadowJar

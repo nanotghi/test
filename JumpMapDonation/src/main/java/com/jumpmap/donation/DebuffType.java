@@ -11,8 +11,7 @@ public enum DebuffType {
     POISON("poison", "독"),
     BLINDNESS("blindness", "실명"),
     HUNGER_DOWN("hunger-down", "배고픔 1칸 제거"),
-    REVERSE_CONTROLS("reverse-controls", "조작키 반전"),
-    KNOCKBACK("knockback", "밀치기");
+    REVERSE_CONTROLS("reverse-controls", "조작키 반전");
 
     private final String key;
     private final String displayName;

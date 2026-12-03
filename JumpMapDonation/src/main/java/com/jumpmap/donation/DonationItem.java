@@ -1,13 +1,14 @@
 package com.jumpmap.donation;
 
 /**
- * 후원 항목 4종. 가격은 config.yml 의 path 위치에 저장됩니다.
+ * 후원 항목 5종. 가격은 config.yml 의 path 위치에 저장됩니다.
  * DEBUFF 는 발동 시 DebuffType 중 하나가 랜덤으로 적용됩니다.
  */
 public enum DonationItem {
 
     INSTANT_DEATH("prices.instant-death", "즉사"),
     DEBUFF("prices.debuff", "디버프(랜덤)"),
+    KNOCKBACK("prices.knockback", "밀치기"),
     RESET("prices.reset", "태초"),
     DEBUFF_REMOVE("prices.debuff-remove", "디버프 제거");
 

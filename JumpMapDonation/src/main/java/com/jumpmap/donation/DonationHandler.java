@@ -1,0 +1,140 @@
+package com.jumpmap.donation;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * 후원 금액 하나를 받아 항목을 찾고, 효과를 "한 번만" 정한 뒤 대상 전원에게 똑같이 적용합니다.
+ * /jumpmapdonate(SSAPI 연동)와 치지직 직접 연동이 같이 사용합니다. 반드시 서버 메인 스레드에서 호출하세요.
+ */
+public final class DonationHandler {
+
+    public enum Status { APPLIED, NO_MATCH, NOT_APPLIED, NO_TARGET }
+
+    public static final class Outcome {
+        public final Status status;
+        public final DonationItem item;
+        public final String applied;
+        public final int targetCount;
+
+        Outcome(Status status, DonationItem item, String applied, int targetCount) {
+            this.status = status;
+            this.item = item;
+            this.applied = applied;
+            this.targetCount = targetCount;
+        }
+    }
+
+    private final JavaPlugin plugin;
+    private final PriceManager priceManager;
+    private final EffectManager effectManager;
+
+    public DonationHandler(JavaPlugin plugin, PriceManager priceManager, EffectManager effectManager) {
+        this.plugin = plugin;
+        this.priceManager = priceManager;
+        this.effectManager = effectManager;
+    }
+
+    /** scope.mode 가 ALL 인지 (후원 1건이 서버 전체에 적용되는지). */
+    public boolean isScopeAll() {
+        return !"TARGET".equals(plugin.getConfig().getString("scope.mode", "ALL").trim().toUpperCase(Locale.ROOT));
+    }
+
+    /** /jumpmapdonate 용: ALL 이면 playerName 과 상관없이 전체, TARGET 이면 그 플레이어 한 명. */
+    public Outcome handleCommand(String playerName, int amount, String donatorName) {
+        List<Player> targets;
+        if (isScopeAll()) {
+            targets = filter(new ArrayList<>(Bukkit.getOnlinePlayers()));
+        } else {
+            targets = new ArrayList<>();
+            Player p = Bukkit.getPlayerExact(playerName);
+            if (p != null) {
+                targets.add(p);
+            }
+            targets = filter(targets);
+        }
+        return apply(targets, amount, donatorName);
+    }
+
+    /** 치지직 직접 연동용: ALL 이면 전체, TARGET 이면 scope.target-players (비어 있으면 접속 중인 모두). */
+    public Outcome handleStreamer(int amount, String donatorName) {
+        List<Player> targets = new ArrayList<>();
+        if (isScopeAll()) {
+            targets.addAll(Bukkit.getOnlinePlayers());
+        } else {
+            List<String> names = plugin.getConfig().getStringList("scope.target-players");
+            if (names.isEmpty()) {
+                targets.addAll(Bukkit.getOnlinePlayers());
+            } else {
+                for (String name : names) {
+                    Player p = Bukkit.getPlayerExact(name);
+                    if (p != null) {
+                        targets.add(p);
+                    }
+                }
+            }
+        }
+        return apply(filter(targets), amount, donatorName);
+    }
+
+    /** 제외 목록에 있는 닉네임과(설정 시) 관전 모드 플레이어를 뺍니다. */
+    private List<Player> filter(List<Player> players) {
+        Set<String> excluded = new HashSet<>();
+        for (String name : plugin.getConfig().getStringList("scope.exclude-players")) {
+            excluded.add(name.toLowerCase(Locale.ROOT));
+        }
+        boolean skipSpectators = plugin.getConfig().getBoolean("scope.skip-spectators", true);
+
+        List<Player> result = new ArrayList<>();
+        for (Player p : players) {
+            if (excluded.contains(p.getName().toLowerCase(Locale.ROOT))) {
+                continue;
+            }
+            if (skipSpectators && p.getGameMode() == GameMode.SPECTATOR) {
+                continue;
+            }
+            result.add(p);
+        }
+        return result;
+    }
+
+    private Outcome apply(List<Player> targets, int amount, String donatorName) {
+        Optional<DonationItem> resolved = priceManager.resolve(amount);
+        if (!resolved.isPresent()) {
+            return new Outcome(Status.NO_MATCH, null, null, 0);
+        }
+        DonationItem item = resolved.get();
+
+        if (targets.isEmpty()) {
+            return new Outcome(Status.NO_TARGET, item, null, 0);
+        }
+
+        // 디버프 랜덤은 여기서 한 번만 뽑아서, 모두에게 같은 효과가 가도록 합니다.
+        EffectManager.Plan plan = effectManager.plan(item);
+        if (plan == null) {
+            return new Outcome(Status.NOT_APPLIED, item, null, 0);
+        }
+        for (Player p : targets) {
+            plan.applyTo(p);
+        }
+
+        if (plan.getName() != null && plugin.getConfig().getBoolean("broadcast-message", true)) {
+            String who = targets.size() == 1 ? targets.get(0).getName() + "님" : "서버 전체(" + targets.size() + "명)";
+            Bukkit.broadcastMessage(ChatColor.AQUA + "[후원] " + ChatColor.WHITE + donatorName
+                    + "님의 후원으로 " + who + "에게 '"
+                    + ChatColor.GOLD + plan.getName() + ChatColor.WHITE + "' 효과가 적용되었습니다! ("
+                    + ChatColor.YELLOW + amount + "원" + ChatColor.WHITE + ")");
+        }
+        return new Outcome(Status.APPLIED, item, plan.getName(), targets.size());
+    }
+}

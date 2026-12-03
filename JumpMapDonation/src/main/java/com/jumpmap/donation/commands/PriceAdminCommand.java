@@ -82,7 +82,7 @@ public class PriceAdminCommand implements CommandExecutor {
         DonationItem item = DonationItem.fromKey(args[1]);
         if (item == null) {
             sender.sendMessage(ChatColor.RED + "알 수 없는 항목키입니다: " + args[1]
-                    + " (instant-death, debuff, reset, debuff-remove)");
+                    + " (instant-death, debuff, knockback, reset, debuff-remove)");
             return;
         }
 

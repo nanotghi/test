@@ -14,6 +14,11 @@ commands:
     usage: /jmprice <list|set|mode|spawn|reload> ...
     permission: jumpmapdonation.admin
 
+  jmchzzk:
+    description: 치지직 직접 연동 관리 (로그인, 상태, 시작/중지, 테스트)
+    usage: /jmchzzk <login|logout|start|stop|status|test|reload> ...
+    permission: jumpmapdonation.admin
+
 permissions:
   jumpmapdonation.admin:
     description: JumpMapDonation 관리자 명령어 사용 권한
