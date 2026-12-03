@@ -19,11 +19,14 @@ scope:
 # 항목별 가격 (원 단위)
 # 주의: EXACT 모드에서 항목끼리 가격이 같으면 먼저 정의된 항목만 발동됩니다.
 prices:
-  instant-death: 5000       # 즉사
-  debuff: 1000              # 디버프 (settings.debuffs 의 6종 중 하나가 랜덤으로 적용)
-  knockback: 600            # 밀치기
-  reset: 3000               # 태초 (점프맵 시작 지점으로 리셋)
-  debuff-remove: 500        # 디버프 제거
+  instant-death: 20000       # 즉사
+  debuff: 5000              # 디버프 (settings.debuffs 의 6종 중 하나가 랜덤으로 적용)
+  knockback: 3000            # 밀치기
+  reset: 300000               # 태초 (점프맵 시작 지점으로 리셋)
+  debuff-remove: 5500        # 디버프 제거 (나쁜 효과 전부 해제)
+  item-give: 10000           # 아이템 지급 (낚시대/화염저항 물약/느린낙하 물약/엔더진주/네더라이트 갑옷 중 랜덤 1종)
+  bad-luck-minute: 50000     # 불운의 1분 (10초 간격 6회, 디버프 + 밀치기 중 랜덤)
+  walk-in-place: 30000       # 제자리 걸음 (받은 위치를 기억, 3~30초 랜덤 뒤 그 위치로 텔레포트)
 
 # 효과별 세부 설정
 settings:
@@ -37,16 +40,25 @@ settings:
     hunger-down: true        # 배고픔 1칸 제거
     reverse-controls: true   # 조작키 반전
   bind:
-    duration-seconds: 5
+    duration-seconds: 10
+  # 제자리 걸음: 후원받은 순간의 위치를 기억했다가 min ~ max 초 랜덤 뒤에 그 위치로 텔레포트
+  walk-in-place:
+    min-seconds: 3
+    max-seconds: 30
   poison:
-    duration-seconds: 8
-    amplifier: 1             # 0 = 독 I, 1 = 독 II ...
+    duration-seconds: 10
+    amplifier: 0             # 0 = 독 I, 1 = 독 II ...
   blindness:
     duration-seconds: 10
   reverse-controls:
-    duration-seconds: 8
+    duration-seconds: 10
   knockback:
     strength: 1.5
+  # 불운의 1분: interval-seconds 간격으로 count 회, 켜져 있는 디버프 + 밀치기 중 랜덤 (첫 회는 즉시)
+  bad-luck-minute:
+    count: 6
+    interval-seconds: 10
+    include-knockback: true
   # '태초' 발동 시 텔레포트할 위치. /jmprice spawn 으로 현재 위치를 저장할 수 있습니다.
   reset:
     world: world
@@ -57,7 +69,7 @@ settings:
     pitch: 0.0
 
 # 방송 메시지 표시 여부
-broadcast-message: true
+broadcast-message: false
 
 # ==========================================================
 # 치지직 직접 연동 (SSAPI 없이 후원을 바로 받기)
@@ -65,9 +77,9 @@ broadcast-message: true
 # 주의: client-secret 은 비밀번호와 같습니다. 남에게 보여주거나 올리지 마세요.
 # ==========================================================
 chzzk:
-  enabled: false
-  client-id: ""
-  client-secret: ""
+  enabled: true
+  client-id: "f3c6d0ea-e999-4257-940c-15492bfc971b"
+  client-secret: "eg58i6N3a7BoQKg10bh6-Bf-aSM0UCLybuOmKg5Et3M"
   # 개발자 센터에 등록한 리디렉션 URI 와 글자 하나까지 똑같아야 합니다.
   # 마인크래프트 서버를 이 PC에서 돌릴 때만 사용할 수 있는 주소(localhost)입니다.
   redirect-uri: "http://localhost:8080/callback"
