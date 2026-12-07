@@ -3,6 +3,7 @@ package com.jumpmap.donation;
 import com.jumpmap.donation.chzzk.ChzzkManager;
 import com.jumpmap.donation.commands.ChzzkCommand;
 import com.jumpmap.donation.commands.DonationCommand;
+import com.jumpmap.donation.commands.HudCommand;
 import com.jumpmap.donation.commands.PriceAdminCommand;
 import com.jumpmap.donation.commands.RestoreCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -21,7 +22,12 @@ public class JumpMapDonationPlugin extends JavaPlugin {
         this.priceManager = new PriceManager(this);
         this.permanentLossManager = new PermanentLossManager(this);
         this.effectManager = new EffectManager(this, permanentLossManager);
-        DonationHandler handler = new DonationHandler(this, priceManager, effectManager);
+        HudRoulette hud = new HudRoulette(this, new HudSettings(this));
+        getServer().getPluginManager().registerEvents(hud, this);
+        HudCommand hudCommand = new HudCommand(hud);
+        getCommand("jmhud").setExecutor(hudCommand);
+        getCommand("jmhud").setTabCompleter(hudCommand);
+        DonationHandler handler = new DonationHandler(this, priceManager, effectManager, new RouletteAnimator(this, hud));
 
         getServer().getPluginManager().registerEvents(new PlayerStateListener(this, effectManager, permanentLossManager), this);
 

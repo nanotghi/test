@@ -14,6 +14,11 @@ commands:
     usage: /jmprice <list|set|mode|spawn|reload> ...
     permission: jumpmapdonation.admin
 
+  jmhud:
+    description: 룰렛 박스 위치(왼쪽/가운데/오른쪽) 설정
+    usage: /jmhud <왼쪽|가운데|오른쪽> | margin <숫자> | gui <가로폭> | test | pack
+    permission: jumpmapdonation.hud
+
   jmrestore:
     description: 영구 삭제된 체력/배고픔 칸을 원래대로 복구
     usage: /jmrestore <all|플레이어>
@@ -25,6 +30,9 @@ commands:
     permission: jumpmapdonation.admin
 
 permissions:
+  jumpmapdonation.hud:
+    description: 룰렛 박스 위치 설정
+    default: true
   jumpmapdonation.admin:
     description: JumpMapDonation 관리자 명령어 사용 권한
     default: op

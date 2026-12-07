@@ -115,3 +115,20 @@ commands:
 ## 참고
 - 설치 후 점프맵 시작 지점에서 `/jmprice spawn` 을 실행해 '태초' 위치를 저장하세요.
 - 조작키 반전은 서버가 이동 방향을 뒤집어 주는 방식이라, 핑이 높으면 화면이 조금 끌리듯(래버밴딩) 보일 수 있습니다. 반대쪽이 벽이면 제자리에 멈춥니다.
+
+## 디버프 룰렛 (리소스팩)
+
+'디버프' 후원이 오면 대상 전원 화면에서 박스 안의 이름이 한 줄씩 위로 돌다가 결과에서 멈추고, 그 순간 효과가 적용됩니다. 불운의 1분 등 다른 항목은 룰렛 없이 바로 적용됩니다.
+
+1. `resourcepack/JumpMapDonationPack.zip` 을 GitHub 릴리스 등 직접 다운로드 주소로 올립니다.
+2. `config.yml` 의 `hud.resource-pack.url` / `sha1`(`JumpMapDonationPack.zip.sha1` 값)을 채웁니다.
+3. 팩을 거부/실패한 사람은 타이틀 룰렛이 나옵니다. 각자 `/jmhud 왼쪽|가운데|오른쪽`, `margin`, `gui`, `test` 로 위치 조정.
+4. 박스 그림/글꼴/세로 위치는 `tools/generate_pack.py` 로 다시 만듭니다. (이 팩은 보스바 막대를 투명하게 만듭니다.)
+
+## 조작키 반전 모드
+
+`settings.reverse-controls.mode` 로 고릅니다.
+- `SMOOTH`: 걷기 속도를 0 으로 만들고 누른 키(W/A/S/D)를 읽어 반대 방향 속도를 직접 줍니다. 앞으로 가려는 힘이 없어서 더 부드럽습니다. Paper 1.21.3 이상 필요(자동 감지, 안 되면 LEGACY 로 동작).
+- `LEGACY`: 이동 변위를 서버가 뒤집는 예전 방식.
+`swap-jump-sneak: true` 이면 SMOOTH 반전 중 스페이스는 웅크리기(느린 이동), Shift 는 점프로 바뀝니다. 가장자리 보호 같은 웅크리기 고유 기능과, Shift 를 눌렀을 때 화면이 낮아지는 동작은 클라이언트가 처리해서 바꿀 수 없습니다.
+SMOOTH 에서 속도가 안 맞으면 `smooth.walk-speed / sprint-speed / sneak-speed` 를 조절하세요.

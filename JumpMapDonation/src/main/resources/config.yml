@@ -62,6 +62,15 @@ settings:
     duration-seconds: 10
   reverse-controls:
     duration-seconds: 10
+    # LEGACY : 이동 변위를 서버가 뒤집음 (호환성 좋음, 앞으로 가려는 힘 때문에 끊길 수 있음)
+    # SMOOTH : 걷기 속도를 0 으로 만들고, 누른 키를 읽어 반대 방향 속도를 직접 줌 (더 부드러움, Paper 1.21.3 이상 필요)
+    #          SMOOTH 가 안 되는 서버에서는 자동으로 LEGACY 로 동작합니다.
+    mode: SMOOTH
+    swap-jump-sneak: true   # SMOOTH 일 때: 스페이스 = 웅크리기(느리게), Shift = 점프 (Paper 1.21.3 이상)
+    smooth:
+      walk-speed: 0.216     # 한 틱당 이동 거리(블록). 걷기 기본 약 0.216
+      sprint-speed: 0.28    # 달리기
+      sneak-speed: 0.065    # 웅크리기
   knockback:
     strength: 1.5
   # 불운의 1분: interval-seconds 간격으로 count 회, 켜져 있는 디버프 + 밀치기 중 랜덤 (첫 회는 즉시)
@@ -77,6 +86,27 @@ settings:
     z: 0.5
     yaw: 0.0
     pitch: 0.0
+
+# 디버프 룰렛 (디버프 후원에만 적용. 불운의 1분 등 다른 항목은 룰렛 없이 바로 적용)
+roulette:
+  enabled: true
+  duration-seconds: 3.5   # 룰렛이 돌아가는 시간 (1~15초)
+  sound: true             # 똑딱 소리와 결과 효과음
+
+# 룰렛 HUD (리소스팩): 리소스팩을 적용한 플레이어는 화면 위 박스 안에서 이름이 한 줄씩 돌고,
+# 적용하지 않은 플레이어는 화면 가운데 타이틀 룰렛이 나옵니다.
+# 플레이어는 /jmhud 왼쪽|가운데|오른쪽 으로 각자 위치를 바꿀 수 있습니다.
+hud:
+  enabled: true
+  resource-pack:
+    url: ""        # JumpMapDonationPack.zip 을 올린 직접 다운로드 주소 (GitHub 릴리스 asset 링크 등)
+    sha1: ""       # JumpMapDonationPack.zip.sha1 파일 안의 40자리 값
+    required: false
+    prompt: "후원 룰렛 화면 표시용 리소스팩입니다."
+  assume-loaded: false   # server.properties 로 팩을 보내는 경우 true
+  default-position: LEFT # LEFT / CENTER / RIGHT
+  margin: 8              # 화면 가장자리에서 띄울 거리 (GUI 픽셀)
+  gui-width: 640         # 1920 해상도 + GUI 배율 3 기준 가로폭 (/jmhud gui 로 보정)
 
 # 방송 메시지 표시 여부
 broadcast-message: false

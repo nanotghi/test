@@ -1,0 +1,272 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w00.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue000"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w01.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue001"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w02.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue002"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w03.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue003"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w04.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue004"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w05.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue005"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w06.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue006"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w07.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue007"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w08.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue008"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w09.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue009"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w10.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue00a"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w11.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue00b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w12.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue00c"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w13.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue00d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w14.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue00e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w15.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue00f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w16.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue010"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w17.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue011"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w18.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue012"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w19.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue013"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w20.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue014"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w21.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue015"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w22.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue016"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/w23.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue017"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/s00.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue100"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/s01.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue101"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/s02.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue102"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jumpmapdonation:font/s03.png",
+   "ascent": 4,
+   "height": 24,
+   "chars": [
+    "\ue103"
+   ]
+  },
+  {
+   "type": "space",
+   "advances": {
+    "\ue200": 1,
+    "\ue201": 2,
+    "\ue202": 4,
+    "\ue203": 8,
+    "\ue204": 16,
+    "\ue205": 32,
+    "\ue206": 64,
+    "\ue207": 128,
+    "\ue208": 256,
+    "\ue209": 512,
+    "\ue20a": 1024
+   }
+  }
+ ]
+}

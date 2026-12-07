@@ -40,6 +40,11 @@ public class EffectManager {
     // 조작키 반전 중인 플레이어 / 해제 타이머
     private final Set<UUID> reversed = new HashSet<>();
     private final Map<UUID, BukkitTask> reverseTasks = new HashMap<>();
+    // 부드러운 조작키 반전(SMOOTH) 상태: 매 틱 입력을 읽어 반대 방향 속도를 주는 작업 / 원래 걷기 속도 / 직전 틱 높이
+    private final Map<UUID, BukkitTask> smoothTasks = new HashMap<>();
+    private final Map<UUID, Float> savedWalkSpeed = new HashMap<>();
+    private final Map<UUID, Double> lastY = new HashMap<>();
+    private final Map<UUID, Double> savedJump = new HashMap<>();
     // 제자리 걸음 대기 중인 플레이어
     private final Map<UUID, BukkitTask> walkTasks = new HashMap<>();
 
@@ -52,10 +57,28 @@ public class EffectManager {
     public static final class Plan {
         private final String name;
         private final Consumer<Player> action;
+        private final List<String> rouletteNames;
+        private final String resultLabel;
 
         Plan(String name, Consumer<Player> action) {
+            this(name, action, null, null);
+        }
+
+        Plan(String name, Consumer<Player> action, List<String> rouletteNames, String resultLabel) {
             this.name = name;
             this.action = action;
+            this.rouletteNames = rouletteNames;
+            this.resultLabel = resultLabel;
+        }
+
+        /** 룰렛에 올릴 후보 이름들. 룰렛이 없는 효과(디버프 외 전부)면 null. */
+        public List<String> getRouletteNames() {
+            return rouletteNames;
+        }
+
+        /** 룰렛이 멈출 결과 이름 (예: "독"). */
+        public String getResultLabel() {
+            return resultLabel;
         }
 
         /** 방송 메시지에 쓸 이름. 예: "디버프: 독" */
@@ -94,7 +117,11 @@ public class EffectManager {
                     plugin.getLogger().warning("settings.debuffs 에서 켜져 있는 디버프가 없습니다.");
                     return null;
                 }
-                return new Plan("디버프: " + type.getDisplayName(), p -> applyDebuff(type, p));
+                List<String> names = new ArrayList<>();
+                for (DebuffType t : enabledDebuffs()) {
+                    names.add(t.getDisplayName());
+                }
+                return new Plan("디버프: " + type.getDisplayName(), p -> applyDebuff(type, p), names, type.getDisplayName());
             default:
                 plugin.getLogger().warning("처리되지 않은 DonationItem: " + item);
                 return null;
@@ -376,18 +403,203 @@ public class EffectManager {
         if (old != null) {
             old.cancel();
         }
-        // 예전 버전이 남긴 음수 걷기 속도가 있으면 바로잡음
+        // 이미 SMOOTH 로 반전 중이었다면 저장된 원래 속도를 지키려고 먼저 정리 (안 그러면 0 이 '원래 속도'로 저장됨)
+        releaseSmooth(id, player);
+        // 예전 버전이 남긴 음수/0 걷기 속도가 있으면 바로잡음
         fixLeftoverSpeed(player);
-        reversed.add(id);
+
+        String mode = plugin.getConfig().getString("settings.reverse-controls.mode", "LEGACY").trim().toUpperCase();
+        if ("SMOOTH".equals(mode) && InputReader.supported()) {
+            startSmooth(player);
+        } else {
+            if ("SMOOTH".equals(mode)) {
+                plugin.getLogger().warning("SMOOTH 조작키 반전은 Paper 1.21.3 이상이 필요합니다. LEGACY 방식으로 적용합니다.");
+            }
+            reversed.add(id);
+        }
 
         BukkitTask task = new BukkitRunnable() {
             @Override
             public void run() {
                 reverseTasks.remove(id);
-                reversed.remove(id);
+                releaseReverse(id, Bukkit.getPlayer(id));
             }
         }.runTaskLater(plugin, seconds * 20L);
         reverseTasks.put(id, task);
+    }
+
+    // ------------------------------------------------------------------ 부드러운 조작키 반전 (SMOOTH)
+
+    /**
+     * 클라이언트가 스스로 앞으로 가는 힘을 없애려고 걷기 속도를 0 으로 만들고,
+     * 매 틱 플레이어가 누른 키(W/A/S/D)를 읽어서 그 "반대 방향" 속도를 직접 줍니다.
+     * 수직 속도는 직전 틱 높이 변화로 추정해서 중력/점프가 깨지지 않게 합니다.
+     */
+    private void startSmooth(Player player) {
+        UUID id = player.getUniqueId();
+        savedWalkSpeed.put(id, player.getWalkSpeed() > 0f ? player.getWalkSpeed() : DEFAULT_WALK_SPEED);
+        player.setWalkSpeed(0f);
+        lastY.put(id, player.getLocation().getY());
+
+        // 점프 ↔ 웅크리기 바꾸기: 점프력을 0 으로 만들어 스페이스 점프를 막고, Shift 입력을 점프로 바꿔 줍니다.
+        final boolean swap = plugin.getConfig().getBoolean("settings.reverse-controls.swap-jump-sneak", true)
+                && InputReader.supported();
+        if (swap) {
+            org.bukkit.attribute.AttributeInstance ji = jumpAttribute(player);
+            if (ji != null) {
+                savedJump.put(id, ji.getBaseValue() > 0 ? ji.getBaseValue() : DEFAULT_JUMP_STRENGTH);
+                ji.setBaseValue(0.0);
+            }
+        }
+        final int[] jumpCooldown = {0};
+
+        final double walk = plugin.getConfig().getDouble("settings.reverse-controls.smooth.walk-speed", 0.216);
+        final double sprint = plugin.getConfig().getDouble("settings.reverse-controls.smooth.sprint-speed", 0.28);
+        final double sneak = plugin.getConfig().getDouble("settings.reverse-controls.smooth.sneak-speed", 0.065);
+
+        BukkitTask t = new BukkitRunnable() {
+            @Override
+            public void run() {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || !p.isOnline()) {
+                    cancel();
+                    return;
+                }
+                if (p.isDead() || p.isInsideVehicle() || p.isFlying() || p.isGliding() || isRooted(id)) {
+                    lastY.put(id, p.getLocation().getY());
+                    return;
+                }
+                // 다른 효과/리스폰 등으로 걷기 속도가 바뀌었으면 다시 0 으로
+                if (p.getWalkSpeed() != 0f) {
+                    p.setWalkSpeed(0f);
+                }
+                boolean[] in = InputReader.read(p); // forward, backward, left, right, sneak, sprint, jump
+                if (swap && savedJump.containsKey(id)) {
+                    org.bukkit.attribute.AttributeInstance ji = jumpAttribute(p);
+                    if (ji != null && ji.getBaseValue() != 0.0) {
+                        ji.setBaseValue(0.0); // 리스폰 등으로 초기화됐으면 다시 0 으로
+                    }
+                }
+                double y = p.getLocation().getY();
+                double dy = y - lastY.getOrDefault(id, y);
+                lastY.put(id, y);
+                double vy = (dy - 0.08) * 0.98;
+
+                double f = (in[0] ? 1 : 0) - (in[1] ? 1 : 0);
+                double s = (in[3] ? 1 : 0) - (in[2] ? 1 : 0); // 오른쪽 +
+                double yaw = Math.toRadians(p.getLocation().getYaw());
+                double fx = -Math.sin(yaw), fz = Math.cos(yaw);   // 앞
+                double rx = -Math.cos(yaw), rz = -Math.sin(yaw);  // 오른쪽
+                double mx = f * fx + s * rx;
+                double mz = f * fz + s * rz;
+                double len = Math.sqrt(mx * mx + mz * mz);
+                // swap 이면: 스페이스 = 웅크리기(느리게), Shift = 점프
+                boolean wantSneak = swap ? in[6] : in[4];
+                double speed = wantSneak ? sneak : (in[5] ? sprint : walk);
+                if (swap && in[6] != p.isSneaking() && !in[4]) {
+                    p.setSneaking(in[6]); // 다른 플레이어에게 웅크린 자세로 보이게
+                }
+                if (jumpCooldown[0] > 0) {
+                    jumpCooldown[0]--;
+                }
+                boolean jumpNow = false;
+                if (swap && in[4] && jumpCooldown[0] == 0 && Math.abs(dy) < 0.0001 && p.isOnGround()) {
+                    jumpNow = true;
+                    jumpCooldown[0] = 10;
+                    vy = 0.42;
+                }
+                double vx = 0, vz = 0;
+                if (len > 0.0001) {
+                    // 반대 방향: 부호를 뒤집습니다
+                    vx = -(mx / len) * speed;
+                    vz = -(mz / len) * speed;
+                }
+                // 입력이 없고 땅 위이면 속도를 건드리지 않아 가만히 서 있게 둡니다
+                if (len <= 0.0001 && !jumpNow && Math.abs(dy) < 0.0001) {
+                    return;
+                }
+                p.setVelocity(new Vector(vx, vy, vz));
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+        smoothTasks.put(id, t);
+    }
+
+    /** SMOOTH 상태 정리: 작업 취소 + 원래 걷기 속도로 복구. */
+    private void releaseSmooth(UUID id, Player p) {
+        BukkitTask t = smoothTasks.remove(id);
+        if (t != null) {
+            t.cancel();
+        }
+        lastY.remove(id);
+        Float saved = savedWalkSpeed.remove(id);
+        if (saved != null && p != null) {
+            p.setWalkSpeed(saved);
+        }
+        Double jump = savedJump.remove(id);
+        if (jump != null && p != null) {
+            org.bukkit.attribute.AttributeInstance ji = jumpAttribute(p);
+            if (ji != null) {
+                ji.setBaseValue(jump);
+            }
+            if (p.isSneaking()) {
+                p.setSneaking(false);
+            }
+        }
+    }
+
+    private static final double DEFAULT_JUMP_STRENGTH = 0.42;
+
+    /** 점프력 속성 (Paper 1.21.3 이상: jump_strength). 없으면 null. 리플렉션이라 낮은 API 로도 컴파일됩니다. */
+    private static org.bukkit.attribute.AttributeInstance jumpAttribute(Player p) {
+        try {
+            Object registry = Class.forName("org.bukkit.Registry").getField("ATTRIBUTE").get(null);
+            Object attr = Class.forName("org.bukkit.Registry").getMethod("get", org.bukkit.NamespacedKey.class)
+                    .invoke(registry, org.bukkit.NamespacedKey.minecraft("jump_strength"));
+            if (attr instanceof org.bukkit.attribute.Attribute) {
+                return p.getAttribute((org.bukkit.attribute.Attribute) attr);
+            }
+        } catch (ReflectiveOperationException | LinkageError e) {
+            // 지원하지 않음
+        }
+        return null;
+    }
+
+    /** Paper 1.21.3 이상의 Player#getCurrentInput() 을 리플렉션으로 읽습니다 (빌드 API 가 낮아도 컴파일되도록). */
+    private static final class InputReader {
+        private static java.lang.reflect.Method get;
+        private static java.lang.reflect.Method[] keys;
+        private static boolean checked;
+
+        static boolean supported() {
+            if (!checked) {
+                checked = true;
+                try {
+                    get = Player.class.getMethod("getCurrentInput");
+                    Class<?> input = Class.forName("org.bukkit.Input");
+                    String[] names = {"isForward", "isBackward", "isLeft", "isRight", "isSneak", "isSprint", "isJump"};
+                    keys = new java.lang.reflect.Method[names.length];
+                    for (int i = 0; i < names.length; i++) {
+                        keys[i] = input.getMethod(names[i]);
+                    }
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    get = null;
+                }
+            }
+            return get != null;
+        }
+
+        static boolean[] read(Player p) {
+            boolean[] out = new boolean[7];
+            try {
+                Object input = get.invoke(p);
+                for (int i = 0; i < keys.length; i++) {
+                    out[i] = (Boolean) keys[i].invoke(input);
+                }
+            } catch (ReflectiveOperationException e) {
+                // 읽지 못하면 입력 없음으로 처리
+            }
+            return out;
+        }
     }
 
     /** 조작키 반전을 풀니다. (p 는 예전 호출 형태와 맞추기 위한 값으로, 접속 중이 아니면 null) */
@@ -397,18 +609,29 @@ public class EffectManager {
             t.cancel();
         }
         reversed.remove(id);
+        releaseSmooth(id, p);
     }
 
     /** 접속할 때: 예전 버전/비정상 종료 등으로 걷기 속도가 음수로 남았으면 바로잡습니다. */
     public void fixLeftoverSpeed(Player p) {
-        if (p.getWalkSpeed() < 0f) {
+        if (!savedJump.containsKey(p.getUniqueId())) {
+            org.bukkit.attribute.AttributeInstance ji = jumpAttribute(p);
+            if (ji != null && ji.getBaseValue() == 0.0) {
+                ji.setBaseValue(DEFAULT_JUMP_STRENGTH); // 비정상 종료로 점프력이 0 으로 남았으면 복구
+            }
+        }
+        if (p.getWalkSpeed() <= 0f && !savedWalkSpeed.containsKey(p.getUniqueId())) {
             p.setWalkSpeed(DEFAULT_WALK_SPEED);
         }
     }
 
     /** 플러그인을 끌 때: 반전 중인 효과를 모두 해제합니다. */
     public void releaseAll() {
-        for (UUID id : new ArrayList<>(reversed)) {
+        Set<UUID> all = new HashSet<>(reversed);
+        all.addAll(smoothTasks.keySet());
+        all.addAll(savedWalkSpeed.keySet());
+        all.addAll(savedJump.keySet());
+        for (UUID id : all) {
             releaseReverse(id, Bukkit.getPlayer(id));
         }
         rootedAnchors.clear();

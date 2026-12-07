@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * 후원 금액 하나를 받아 항목을 찾고, 효과를 "한 번만" 정한 뒤 대상 전원에게 똑같이 적용합니다.
@@ -38,11 +39,13 @@ public final class DonationHandler {
     private final JavaPlugin plugin;
     private final PriceManager priceManager;
     private final EffectManager effectManager;
+    private final RouletteAnimator roulette;
 
-    public DonationHandler(JavaPlugin plugin, PriceManager priceManager, EffectManager effectManager) {
+    public DonationHandler(JavaPlugin plugin, PriceManager priceManager, EffectManager effectManager, RouletteAnimator roulette) {
         this.plugin = plugin;
         this.priceManager = priceManager;
         this.effectManager = effectManager;
+        this.roulette = roulette;
     }
 
     /** scope.mode 가 ALL 인지 (후원 1건이 서버 전체에 적용되는지). */
@@ -124,10 +127,37 @@ public final class DonationHandler {
         if (plan == null) {
             return new Outcome(Status.NOT_APPLIED, item, null, 0);
         }
+        final List<UUID> ids = new ArrayList<>();
         for (Player p : targets) {
-            plan.applyTo(p);
+            ids.add(p.getUniqueId());
         }
 
+        // 효과를 실제로 거는 부분. 룰렛이 있으면 결과가 나오는 순간에 실행됩니다.
+        Runnable applyNow = () -> {
+            List<Player> applied = new ArrayList<>();
+            for (UUID id : ids) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) {
+                    plan.applyTo(p);
+                    applied.add(p);
+                }
+            }
+            announce(plan, applied, amount, donatorName, streamerName);
+        };
+
+        // 룰렛은 '디버프' 후원에만 돕니다 (plan 에 룰렛 후보가 있을 때). 나머지 항목은 바로 적용.
+        if (roulette != null && roulette.isEnabled() && plan.getRouletteNames() != null && plan.getRouletteNames().size() > 1) {
+            roulette.play(targets, plan.getRouletteNames(), plan.getResultLabel(), applyNow);
+        } else {
+            applyNow.run();
+        }
+        return new Outcome(Status.APPLIED, item, plan.getName(), targets.size());
+    }
+
+    private void announce(EffectManager.Plan plan, List<Player> targets, int amount, String donatorName, String streamerName) {
+        if (targets.isEmpty()) {
+            return;
+        }
         if (plugin.getConfig().getBoolean("broadcast-message", true)) {
             String who = targets.size() == 1 ? targets.get(0).getName() + "님" : "서버 전체(" + targets.size() + "명)";
             String from = (streamerName == null || streamerName.isEmpty())
@@ -137,6 +167,5 @@ public final class DonationHandler {
                     + ChatColor.GOLD + plan.getName() + ChatColor.WHITE + "' 효과 적용"
                     + ((streamerName == null || streamerName.isEmpty()) ? " (" + ChatColor.YELLOW + amount + "원" + ChatColor.WHITE + ")" : ""));
         }
-        return new Outcome(Status.APPLIED, item, plan.getName(), targets.size());
     }
 }
