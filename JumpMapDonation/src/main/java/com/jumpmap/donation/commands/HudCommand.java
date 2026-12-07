@@ -35,6 +35,8 @@ public class HudCommand implements CommandExecutor, TabCompleter {
             HudSettings.Setting s = st.get(p);
             p.sendMessage(ChatColor.AQUA + "[룰렛 HUD] " + ChatColor.WHITE + "위치=" + s.pos + ", 여백=" + s.margin
                     + ", GUI폭=" + s.guiWidth);
+            p.sendMessage(ChatColor.AQUA + "[룰렛 HUD] " + ChatColor.WHITE + "리소스팩: "
+                    + (hud.isReady(p) ? ChatColor.GREEN + "적용됨 (박스 룰렛)" : ChatColor.RED + "미적용 (타이틀 룰렛으로 표시됨)"));
             p.sendMessage(ChatColor.GRAY + "/jmhud <왼쪽|가운데|오른쪽> | margin <숫자> | gui <가로폭> | test | pack");
             return true;
         }
