@@ -23,7 +23,7 @@ ROW = 16          # 한 줄 높이 (GUI 픽셀)
 STEP = 4          # 스크롤 프레임 간격 (GUI 픽셀)
 BOX_W, BOX_H = 192, 24
 CENTER_TOP = 4    # 창 안에서 가운데 줄이 시작하는 y (한 줄만 보이도록 위아래 여백 4)
-SS = 2            # 슈퍼샘플링 배율 (이미지는 2배 해상도로 그리고 height 로 축소 표시)
+SS = 1.25         # 이미지 배율. 글꼴 글리프 한 장은 256x256 글꼴 텍스처에 들어가야 해서 가로가 256px 를 넘으면 안 됩니다(240x30 사용).
 
 FONT_CANDIDATES = [
     ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 1),
@@ -45,10 +45,10 @@ def load_font(path, size):
 
 
 def box_base():
-    img = Image.new("RGBA", (BOX_W * SS, BOX_H * SS), (0, 0, 0, 0))
+    img = Image.new("RGBA", (int(round(BOX_W * SS)), int(round(BOX_H * SS))), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, BOX_W * SS - 1, BOX_H * SS - 1], radius=6 * SS,
-                        fill=(16, 16, 24, 205), outline=(255, 200, 60, 255), width=2 * SS)
+    d.rounded_rectangle([0, 0, BOX_W * SS - 1, BOX_H * SS - 1], radius=int(round(6 * SS)),
+                        fill=(16, 16, 24, 205), outline=(255, 200, 60, 255), width=max(1, int(round(2 * SS))))
     # 가운데 줄 강조 띠
     d.rectangle([4 * SS, CENTER_TOP * SS, (BOX_W - 4) * SS, (CENTER_TOP + ROW) * SS],
                 fill=(255, 200, 60, 60))
@@ -62,7 +62,7 @@ def box_base():
 
 def text_layer(strip_rows, offset, font):
     """strip_rows: 줄 문자열 목록(반복 스트립). offset: 창 상단의 스트립 좌표(GUI px)."""
-    layer = Image.new("RGBA", (BOX_W * SS, BOX_H * SS), (0, 0, 0, 0))
+    layer = Image.new("RGBA", (int(round(BOX_W * SS)), int(round(BOX_H * SS))), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     n = len(strip_rows)
     loop = n * ROW
@@ -87,7 +87,7 @@ def text_layer(strip_rows, offset, font):
 def clip_inside(layer):
     mask = Image.new("L", layer.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle([3 * SS, CENTER_TOP * SS, (BOX_W - 3) * SS - 1, (CENTER_TOP + ROW) * SS - 1],
-                                           radius=4 * SS, fill=255)
+                                           radius=int(round(4 * SS)), fill=255)
     out = Image.new("RGBA", layer.size, (0, 0, 0, 0))
     out.paste(layer, (0, 0), mask)
     return out
@@ -110,8 +110,8 @@ def main():
     for p in (tex, fontdir, spr):
         os.makedirs(p)
 
-    font = load_font(a.font, 11 * SS * 1)  # 줄 높이 16 안에 들어가는 글자 크기
-    gold = load_font(a.font, 12 * SS)
+    font = load_font(a.font, int(round(11 * SS)))  # 줄 높이 16 안에 들어가는 글자 크기
+    gold = load_font(a.font, int(round(12 * SS)))
     base = box_base()
     loop = len(ENTRIES) * ROW
     providers = []
@@ -167,9 +167,9 @@ def main():
         fp.write(sha1 + "\n")
 
     # 미리보기 시트
-    sheet = Image.new("RGBA", (BOX_W * SS, (BOX_H + 4) * SS * 3), (60, 90, 60, 255))
+    sheet = Image.new("RGBA", (int(round(BOX_W * SS)), int(round((BOX_H + 4) * SS)) * 3), (60, 90, 60, 255))
     for j, f in enumerate((0, 6, 12)):
-        sheet.alpha_composite(Image.open(os.path.join(tex, "w%02d.png" % f)), (0, j * (BOX_H + 4) * SS))
+        sheet.alpha_composite(Image.open(os.path.join(tex, "w%02d.png" % f)), (0, j * int(round((BOX_H + 4) * SS))))
     sheet.save(os.path.join(out, "preview.png"))
     print("OK", zpath, sha1, "glyphs:", len(providers) - 1)
 
