@@ -90,6 +90,30 @@ public final class DonationHandler {
         return apply(filter(targets), amount, donatorName, streamerName);
     }
 
+    /** 치지직 계정 이름 -> 마인크래프트 닉네임 (settings.knockback.streamer-map, 없으면 같은 이름) 으로 한 명을 찾습니다. */
+    private List<Player> personalTarget(String streamerName) {
+        String mc = streamerName;
+        org.bukkit.configuration.ConfigurationSection map =
+                plugin.getConfig().getConfigurationSection("settings.knockback.streamer-map");
+        if (map != null) {
+            for (String key : map.getKeys(false)) {
+                if (key.equalsIgnoreCase(streamerName)) {
+                    String v = map.getString(key);
+                    if (v != null && !v.isEmpty()) {
+                        mc = v;
+                    }
+                    break;
+                }
+            }
+        }
+        List<Player> one = new ArrayList<>();
+        Player p = Bukkit.getPlayerExact(mc);
+        if (p != null) {
+            one.add(p);
+        }
+        return filter(one);
+    }
+
     /** 제외 목록에 있는 닉네임과(설정 시) 관전 모드 플레이어를 뺍니다. */
     private List<Player> filter(List<Player> players) {
         Set<String> excluded = new HashSet<>();
@@ -117,6 +141,13 @@ public final class DonationHandler {
             return new Outcome(Status.NO_MATCH, null, null, 0);
         }
         DonationItem item = resolved.get();
+
+        // 밀치기만 '후원받은 스트리머 본인'에게 적용 (settings.knockback.personal: true)
+        if (item == DonationItem.KNOCKBACK
+                && plugin.getConfig().getBoolean("settings.knockback.personal", false)
+                && streamerName != null && !streamerName.isEmpty()) {
+            targets = personalTarget(streamerName);
+        }
 
         if (targets.isEmpty()) {
             return new Outcome(Status.NO_TARGET, item, null, 0);

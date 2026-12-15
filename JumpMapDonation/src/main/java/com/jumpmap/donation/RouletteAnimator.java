@@ -94,6 +94,19 @@ public final class RouletteAnimator {
                         plugin.getConfig().getBoolean("roulette.sound", true));
             }
         }
+        if (hud != null) {
+            StringBuilder sb = new StringBuilder("룰렛 시작(결과: " + result + ") - HUD 박스: " + hudIds.size() + "명");
+            for (UUID id : ids) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && !hudIds.contains(id)) {
+                    sb.append(" / 타이틀: ").append(hud.describe(p));
+                }
+            }
+            if (resultIndex < 0) {
+                sb.append(" / 결과 이름이 디버프 목록에 없어 타이틀로 대체");
+            }
+            plugin.getLogger().info(sb.toString());
+        }
         showFrame(ids, hudIds, frames, 0, gaps, onResult);
     }
 

@@ -61,6 +61,13 @@ public final class HudRoulette implements Listener {
         return plugin.getConfig().getBoolean("hud.enabled", true);
     }
 
+    /** 로그용: 이 플레이어가 왜 HUD 룰렛 대상이 아닌지/맞는지. */
+    public String describe(Player p) {
+        return p.getName() + "[hud.enabled=" + isEnabled()
+                + ", 팩적용확인=" + loaded.contains(p.getUniqueId())
+                + ", assume-loaded=" + plugin.getConfig().getBoolean("hud.assume-loaded", false) + "]";
+    }
+
     /** 이 플레이어에게 HUD 룰렛을 보여줄 수 있는지 (리소스팩 적용 확인됨). */
     public boolean isReady(Player p) {
         return isEnabled() && p.isOnline()

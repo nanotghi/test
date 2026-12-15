@@ -73,6 +73,12 @@ settings:
       sneak-speed: 0.065    # 웅크리기
   knockback:
     strength: 1.5
+    # true 로 하면 밀치기만 '후원받은 스트리머 본인'에게 적용 (나머지 항목은 계속 전원 적용)
+    personal: true
+    # 치지직 로그인 이름 -> 마인크래프트 닉네임. 적지 않으면 로그인 이름과 같은 닉네임으로 찾습니다.
+    streamer-map:
+      철수: "MinecraftNick1"
+      영희: "MinecraftNick2"
   # 불운의 1분: interval-seconds 간격으로 count 회, 켜져 있는 디버프 + 밀치기 중 랜덤 (첫 회는 즉시)
   bad-luck-minute:
     count: 6

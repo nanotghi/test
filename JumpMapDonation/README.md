@@ -132,3 +132,8 @@ commands:
 - `LEGACY`: 이동 변위를 서버가 뒤집는 예전 방식.
 `swap-jump-sneak: true` 이면 SMOOTH 반전 중 스페이스는 웅크리기(느린 이동), Shift 는 점프로 바뀝니다. 가장자리 보호 같은 웅크리기 고유 기능과, Shift 를 눌렀을 때 화면이 낮아지는 동작은 클라이언트가 처리해서 바꿀 수 없습니다.
 SMOOTH 에서 속도가 안 맞으면 `smooth.walk-speed / sprint-speed / sneak-speed` 를 조절하세요.
+
+## 밀치기만 개인 적용
+`settings.knockback.personal: true` 이면 밀치기 후원은 서버 전체가 아니라 **후원받은 스트리머 본인**만 밀칩니다.
+치지직 로그인 이름과 마인크래프트 닉네임이 다르면 `settings.knockback.streamer-map` 에 `로그인이름: 마크닉네임` 으로 적습니다.
+스트리머가 접속 중이 아니면 효과는 적용되지 않습니다. (불운의 1분 속 밀치기는 기존대로 전원)
